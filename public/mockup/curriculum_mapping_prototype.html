@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Curriculum Mapping System · Phase 1 (CADT IDT)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              800: '#1e40af',
+              900: '#1e3a8a',
+              950: '#172554'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased min-h-screen flex font-sans transition-colors duration-200">
+
+  <!-- ================= SIDEBAR NAVIGATION (Replacing Top Navigation) ================= -->
+  <aside id="sidebarNav" class="w-64 bg-slate-900 border-r border-slate-800 text-slate-300 flex flex-col justify-between shrink-0 min-h-screen sticky top-0 h-screen z-40 transition-all duration-300">
+    
+    <!-- Top Brand & Header Section -->
+    <div class="p-5">
+      <div class="flex items-center space-x-3 cursor-pointer mb-6" onclick="navigate('courses')">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-700 via-indigo-600 to-indigo-800 flex items-center justify-center text-white font-extrabold text-lg shadow-md shrink-0">
+          C
+        </div>
+        <div class="overflow-hidden">
+          <div class="text-sm font-extrabold text-white tracking-tight leading-tight">Curriculum Mapping</div>
+          <div class="text-[10px] uppercase font-bold tracking-wider text-blue-400">CADT IDT · Group 15</div>
+        </div>
+      </div>
+
+      <div class="px-2 mb-3">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Workspace Menu</span>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="space-y-1.5" id="mainSidebarNav">
+        <button onclick="navigate('courses')" id="side-nav-courses" class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center space-x-3 transition bg-blue-600 text-white shadow-sm">
+          <i data-lucide="layout-grid" class="w-4 h-4 shrink-0"></i>
+          <span>Courses</span>
+        </button>
+        <button onclick="navigate('directory')" id="side-nav-directory" class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center space-x-3 transition text-slate-400 hover:text-white hover:bg-slate-800/70">
+          <i data-lucide="folder-kanban" class="w-4 h-4 shrink-0"></i>
+          <span>Course Workspace</span>
+        </button>
+        <button onclick="navigate('extractor')" id="side-nav-extractor" class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center space-x-3 transition text-slate-400 hover:text-white hover:bg-slate-800/70">
+          <i data-lucide="scan-text" class="w-4 h-4 shrink-0"></i>
+          <span>Extractor</span>
+        </button>
+        <button onclick="navigate('activities')" id="side-nav-activities" class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center space-x-3 transition text-slate-400 hover:text-white hover:bg-slate-800/70">
+          <i data-lucide="activity" class="w-4 h-4 shrink-0"></i>
+          <span>Activities</span>
+        </button>
+        <button onclick="navigate('account')" id="side-nav-account" class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center space-x-3 transition text-slate-400 hover:text-white hover:bg-slate-800/70">
+          <i data-lucide="user-cog" class="w-4 h-4 shrink-0"></i>
+          <span>Account & Preference</span>
+        </button>
+      </nav>
+
+      <!-- Institutional Phase Info Badge -->
+      <div class="mt-8 p-3 rounded-xl bg-slate-800/50 border border-slate-800 text-[11px] space-y-1">
+        <div class="flex items-center space-x-1.5 text-blue-400 font-bold">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span>Phase 1 Scope</span>
+        </div>
+        <p class="text-slate-400 text-[10px] leading-relaxed">
+          CLO extraction & lecturer validation active. Mapping matrix deferred to Phase 2.
+        </p>
+      </div>
+    </div>
+
+    <!-- User Profile & Sign Out Footer -->
+    <div class="p-4 border-t border-slate-800 bg-slate-950/40">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center space-x-2.5 overflow-hidden">
+          <div class="w-8 h-8 rounded-full bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center font-bold text-xs shrink-0">
+            VP
+          </div>
+          <div class="overflow-hidden">
+            <div class="text-xs font-bold text-white truncate" id="sideUserNameDisplay">Vitou Porleak</div>
+            <div class="text-[10px] text-slate-400 truncate">Academic Reviewer</div>
+          </div>
+        </div>
+        <button onclick="signOut()" class="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition shrink-0" title="Sign Out">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN CONTENT WRAPPER ================= -->
+  <div class="flex-1 flex flex-col min-h-screen min-w-0">
+    
+    <!-- Top Utility Header (Breadcrumb, Current Academic Term, Fast Actions) -->
+    <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 h-16 px-6 sm:px-8 flex items-center justify-between sticky top-0 z-30 transition-colors">
+      <div class="flex items-center space-x-3">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400" id="topBreadcrumbSection">Workspace</span>
+        <span class="text-slate-300 dark:text-slate-700">/</span>
+        <span class="text-xs font-bold text-slate-800 dark:text-slate-200" id="topBreadcrumbPage">Courses Overview</span>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <div class="hidden sm:flex items-center space-x-2 text-xs bg-slate-100 dark:bg-slate-800 py-1.5 px-3 rounded-lg border border-slate-200 dark:border-slate-700">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-600"></i>
+          <span class="text-slate-500 dark:text-slate-400">Current Period:</span>
+          <span class="font-bold text-slate-800 dark:text-slate-200">AY 2026-2027 (Term 3)</span>
+        </div>
+        <button onclick="openCreateCourseModal()" class="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition shadow-xs">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>New Course</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Page Body Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col">
+
+      <!-- ================= PAGE 1: SIGN IN ================= -->
+      <section id="page-signin" class="hidden flex-1 flex items-center justify-center py-12">
+        <div class="w-full max-w-md bg-white dark:bg-slate-900 p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl space-y-6">
+          <div class="text-center space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-600 mx-auto flex items-center justify-center text-white font-extrabold text-xl shadow-md">
+              C
+            </div>
+            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Sign In to CADT System</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Shared workspace for Lecturers & Program Coordinators</p>
+          </div>
+
+          <form onsubmit="handleSignIn(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Academic Email</label>
+              <input 
+                type="email" 
+                id="signinEmail" 
+                value="vitou.porleak@student.cadt.edu.kh"
+                class="w-full px-3.5 py-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                required
+              />
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">Password</label>
+                <span class="text-[11px] text-slate-400">Pre-assigned by admin</span>
+              </div>
+              <input 
+                type="password" 
+                id="signinPassword" 
+                value="cadt1234"
+                class="w-full px-3.5 py-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                required
+              />
+            </div>
+
+            <div class="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-100 dark:border-blue-900 text-[11px] text-blue-700 dark:text-blue-300 leading-relaxed">
+              <i data-lucide="info" class="w-3.5 h-3.5 inline mr-1"></i> Phase 1 accounts are provisioned centrally. All academic members share equal collaborative permissions across all courses.
+            </div>
+
+            <button 
+              type="submit" 
+              class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition shadow-md flex items-center justify-center space-x-2"
+            >
+              <i data-lucide="log-in" class="w-4 h-4"></i>
+              <span>Sign In to Shared Workspace</span>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= PAGE 2: COURSES ================= -->
+      <section id="page-courses" class="space-y-6">
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Curriculum Courses Overview</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Track syllabus availability and Course Learning Outcome (CLO) extraction progress.</p>
+          </div>
+        </div>
+
+        <!-- 4 Summary Metric Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Courses</span>
+              <span class="p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg"><i data-lucide="layers" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-2" id="metricTotalCourses">6</div>
+            <p class="text-[11px] text-slate-400 mt-1">In current filter selection</p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-500">Syllabus Availability</span>
+              <span class="p-2 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-lg"><i data-lucide="file-check" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-2" id="metricSyllabusAvail">5 (83%)</div>
+            <p class="text-[11px] text-slate-400 mt-1">Courses with active syllabus</p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">CLO Review Completion</span>
+              <span class="p-2 bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 rounded-lg"><i data-lucide="badge-check" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-2" id="metricCloCompletion">2 (33%)</div>
+            <p class="text-[11px] text-slate-400 mt-1">Confirmed for current syllabus</p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Confirmed CLOs</span>
+              <span class="p-2 bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-lg"><i data-lucide="list-checks" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-2" id="metricConfirmedClos">7</div>
+            <p class="text-[11px] text-slate-400 mt-1">Total reviewed learning outcomes</p>
+          </div>
+        </div>
+
+        <!-- Course Preparation Pipeline Stacked Bar -->
+        <div class="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Course Preparation Pipeline (Stacked Status)</h3>
+              <p class="text-[11px] text-slate-400">Distribution of courses across readiness stages.</p>
+            </div>
+            <div class="flex flex-wrap gap-3 text-[11px] text-slate-600 dark:text-slate-400">
+              <span class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-slate-300 dark:bg-slate-700"></span><span>No Syllabus</span></span>
+              <span class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-blue-400"></span><span>Syllabus Ready (No Scan)</span></span>
+              <span class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-amber-400"></span><span>Awaiting Review</span></span>
+              <span class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-emerald-500"></span><span>Confirmed CLOs</span></span>
+            </div>
+          </div>
+
+          <div class="w-full h-4 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex" id="stackedProgressContainer">
+            <!-- Dynamic segments -->
+          </div>
+        </div>
+
+        <!-- Search & Dependent Year -> Term Filter Bar -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs flex flex-wrap gap-3 items-center justify-between">
+          <div class="flex-1 min-w-[240px] relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+            <input 
+              type="text" 
+              id="courseSearchInput" 
+              placeholder="Search by course code or title (e.g. CS221, Algorithms)..."
+              oninput="renderCoursesGrid()"
+              class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
+            />
+          </div>
+
+          <div class="flex items-center space-x-2">
+            <select id="filterYear" onchange="onYearFilterChange(this.value, 'filterTerm', renderCoursesGrid)" class="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300">
+              <option value="0">All Years</option>
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3">Year 3</option>
+              <option value="4">Year 4</option>
+            </select>
+            <select id="filterTerm" onchange="renderCoursesGrid()" class="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300">
+              <option value="0">All Terms</option>
+              <option value="1">Term 1</option>
+              <option value="2">Term 2</option>
+              <option value="3">Term 3</option>
+            </select>
+            <select id="filterStatus" onchange="renderCoursesGrid()" class="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300">
+              <option value="ALL">All Statuses</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="review">Awaiting Review</option>
+              <option value="ready">Syllabus Ready</option>
+              <option value="empty">No Syllabus</option>
+            </select>
+            <button onclick="clearCoursesFilters()" class="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white px-2 py-2">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div id="coursesCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Course cards rendered dynamically -->
+        </div>
+        <div id="noCoursesMessage" class="hidden p-8 text-center text-slate-400 text-xs bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+          No courses match the active search and filter conditions.
+        </div>
+      </section>
+
+      <!-- ================= PAGE 4A: COURSE WORKSPACE DIRECTORY ================= -->
+      <section id="page-directory" class="hidden space-y-6">
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Course Workspace Directory</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Alphabetical course directory. Select any card to open its full syllabus and outcomes workspace.</p>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs flex flex-wrap gap-3 items-center justify-between">
+          <div class="flex-1 min-w-[240px] relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+            <input 
+              type="text" 
+              id="dirSearchInput" 
+              placeholder="Search directory by code or title..."
+              oninput="renderDirectoryGrid()"
+              class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
+            />
+          </div>
+
+          <div class="flex items-center space-x-2">
+            <select id="dirFilterYear" onchange="onYearFilterChange(this.value, 'dirFilterTerm', renderDirectoryGrid)" class="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300">
+              <option value="0">All Years</option>
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3">Year 3</option>
+              <option value="4">Year 4</option>
+            </select>
+            <select id="dirFilterTerm" onchange="renderDirectoryGrid()" class="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300">
+              <option value="0">All Terms</option>
+              <option value="1">Term 1</option>
+              <option value="2">Term 2</option>
+              <option value="3">Term 3</option>
+            </select>
+            <button onclick="clearDirFilters()" class="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white px-2 py-2">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div id="dirCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Injected dynamically -->
+        </div>
+      </section>
+
+      <!-- ================= PAGE 4B: COURSE WORKSPACE DETAIL VIEW ================= -->
+      <section id="page-detail" class="hidden space-y-6">
+        
+        <button onclick="navigate('directory')" class="flex items-center space-x-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          <span>Back to Course Workspace Directory</span>
+        </button>
+
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center space-x-2">
+                <span class="text-xs font-mono font-extrabold px-2.5 py-1 bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 rounded" id="wsCourseCode">CS214</span>
+                <h1 class="text-xl font-extrabold text-slate-900 dark:text-white" id="wsCourseTitle">Web Design</h1>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">CADT Department of Computer Science · Program: Software Engineering · <span id="wsAcademicPeriod">Year 2 · Term 2 · 3 Credits (60 study hours)</span></p>
+            </div>
+
+            <div class="flex items-center space-x-2">
+              <button onclick="triggerExtractForActiveCourse()" class="px-3 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition flex items-center space-x-1.5 shadow-sm">
+                <i data-lucide="scan" class="w-4 h-4"></i>
+                <span>Open Extractor</span>
+              </button>
+              <button onclick="exportWorkspaceClos('csv')" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl transition flex items-center space-x-1.5">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Export CSV</span>
+              </button>
+              <button onclick="exportWorkspaceClos('json')" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl transition flex items-center space-x-1.5">
+                <i data-lucide="file-code" class="w-4 h-4"></i>
+                <span>Export JSON</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex space-x-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+            <button onclick="switchWsTab('syllabus')" id="wstab-syllabus" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">Current Syllabus</button>
+            <button onclick="switchWsTab('clos')" id="wstab-clos" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">Confirmed CLOs</button>
+            <button onclick="switchWsTab('drafts')" id="wstab-drafts" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">Saved Drafts</button>
+            <button onclick="switchWsTab('history')" id="wstab-history" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">History</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <div class="lg:col-span-4 space-y-4">
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Course Metadata</h3>
+              <div class="space-y-2 text-xs">
+                <div class="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                  <span class="text-slate-400">Course Code</span>
+                  <span class="font-bold text-slate-800 dark:text-slate-200 font-mono" id="metaCourseCode">CS214</span>
+                </div>
+                <div class="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                  <span class="text-slate-400">Study Period</span>
+                  <span class="font-bold text-slate-800 dark:text-slate-200" id="metaPeriod">Year 2 · Term 2</span>
+                </div>
+                <div class="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                  <span class="text-slate-400">Study Hours</span>
+                  <span class="font-bold text-slate-800 dark:text-slate-200" id="metaHours">60 hours</span>
+                </div>
+                <div class="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                  <span class="text-slate-400">Credits</span>
+                  <span class="font-bold text-slate-800 dark:text-slate-200" id="metaCredits">3.0</span>
+                </div>
+                <div class="flex justify-between py-1">
+                  <span class="text-slate-400">Academic Lead</span>
+                  <span class="font-bold text-slate-800 dark:text-slate-200">Shared / Vitou Porleak</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-blue-50 dark:bg-blue-950/40 p-4 rounded-xl border border-blue-100 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-300 space-y-1">
+              <div class="font-bold flex items-center space-x-1.5">
+                <i data-lucide="shield-check" class="w-4 h-4 text-blue-600"></i>
+                <span>Shared Workspace Access</span>
+              </div>
+              <p class="text-[11px] leading-relaxed text-blue-800 dark:text-blue-400">
+                Lecturers and program coordinators share equal permissions to review, scan, edit, and confirm outcomes across any course in the IDT Faculty catalog.
+              </p>
+            </div>
+          </div>
+
+          <div class="lg:col-span-8 bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+            
+            <!-- TAB: Syllabus -->
+            <div id="wspane-syllabus" class="space-y-4">
+              <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Active Syllabus Document</h3>
+                <span id="wsSyllabusStatusBadge" class="text-xs px-2.5 py-0.5 rounded-full font-bold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800">Current Version</span>
+              </div>
+
+              <div class="flex items-center space-x-3 p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                <div class="p-2.5 bg-rose-50 text-rose-600 rounded-lg">
+                  <i data-lucide="file-text" class="w-6 h-6"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-bold text-slate-900 dark:text-white truncate" id="wsDetailSyllabusName">CS214_Syllabus.pdf</p>
+                  <p class="text-[11px] text-slate-400" id="wsDetailSyllabusMeta">Uploaded by Dara Vann · 7 Nov 2026</p>
+                </div>
+                <button onclick="triggerExtractForActiveCourse()" class="px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100">
+                  Replace File
+                </button>
+              </div>
+
+              <div>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Course Scope & Syllabus Summary</h4>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/50 p-3 rounded-lg border border-slate-100 dark:border-slate-800" id="wsCourseSummaryText">
+                  Students design responsive interfaces, build interactive web pages with DOM manipulation, and evaluate websites for accessibility and usability.
+                </p>
+              </div>
+            </div>
+
+            <!-- TAB: Confirmed CLOs -->
+            <div id="wspane-clos" class="hidden space-y-4">
+              <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Confirmed Course Learning Outcomes</h3>
+                <span class="text-xs text-slate-400" id="wsClosVerifiedCount">Verified for Accreditation</span>
+              </div>
+              <div id="wsConfirmedClosContainer" class="space-y-3">
+                <!-- Outcomes list -->
+              </div>
+            </div>
+
+            <!-- TAB: Drafts -->
+            <div id="wspane-drafts" class="hidden space-y-4">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white pb-2 border-b border-slate-100 dark:border-slate-800">Unfinished Review Drafts</h3>
+              <div id="wsDraftsContainer" class="p-6 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
+                <!-- Drafts info -->
+              </div>
+            </div>
+
+            <!-- TAB: History -->
+            <div id="wspane-history" class="hidden space-y-4">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white pb-2 border-b border-slate-100 dark:border-slate-800">Course Revision & Confirmation Timeline</h3>
+              <div id="wsHistoryTimeline" class="space-y-3 text-xs">
+                <!-- History info -->
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ================= PAGE 3: EXTRACTOR ================= -->
+      <section id="page-extractor" class="hidden space-y-4">
+        
+        <!-- Streamlined Top Action Bar -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center space-x-3">
+            <div class="p-2.5 bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-xl">
+              <i data-lucide="scan-text" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex items-center space-x-2">
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white">CLO Extractor & Review</h2>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Gemini 3.8 Flash OCR</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Review and edit outcomes side-by-side with your syllabus document.</p>
+            </div>
+          </div>
+
+          <div class="flex items-center space-x-3">
+            <div class="min-w-[180px]">
+              <select id="extractorCourseSelect" onchange="syncExtractorCourse(this.value)" class="w-full text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200">
+                <!-- Course options -->
+              </select>
+            </div>
+
+            <label class="cursor-pointer bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center space-x-1.5 transition shadow-xs shrink-0">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span id="extractorUploadLabel">Upload Syllabus</span>
+              <input type="file" id="syllabusFileInput" accept=".pdf,.docx" class="hidden" onchange="handleFileExtractionUpload(event)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Scanning Progress Bar (Shows when extracting/rescanning) -->
+        <div id="extractionProgressCard" class="hidden bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 p-3.5 rounded-xl space-y-2">
+          <div class="flex items-center justify-between text-xs font-bold text-indigo-900 dark:text-indigo-200">
+            <span class="flex items-center space-x-2">
+              <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-indigo-600"></i>
+              <span id="ocrProgressStatusText">Gemini 3.8 Flash reading syllabus & isolating learning outcomes...</span>
+            </span>
+            <span id="ocrProgressPercent">65%</span>
+          </div>
+          <div class="w-full bg-indigo-200 dark:bg-indigo-900 rounded-full h-1.5 overflow-hidden">
+            <div id="ocrProgressBar" class="bg-indigo-600 h-1.5 transition-all duration-300" style="width: 65%"></div>
+          </div>
+        </div>
+
+        <!-- Clean 50/50 Split Screen -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 min-h-[580px]">
+          
+          <!-- Left: Document Preview (Minimal & authentic paper look) -->
+          <div class="lg:col-span-6 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs flex flex-col overflow-hidden">
+            <div class="p-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div class="flex items-center space-x-2">
+                <i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i>
+                <span class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate max-w-[220px]" id="previewDocName">CS214_Syllabus.pdf</span>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-slate-600 dark:text-slate-300" id="previewPageIndicator">Page 1 of 2</span>
+              </div>
+              <div class="flex items-center space-x-1">
+                <button onclick="prevDocPage()" class="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-500" title="Previous page"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                <button onclick="nextDocPage()" class="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-500" title="Next page"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                <button onclick="toggleDocZoom()" class="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-500 text-xs px-2 flex items-center space-x-1" title="Zoom">
+                  <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                  <span id="zoomLabel">100%</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Paper view -->
+            <div class="flex-1 p-5 overflow-y-auto bg-slate-100 dark:bg-slate-950 font-sans text-slate-900 leading-relaxed text-xs">
+              <div id="paperCanvas" class="bg-white p-6 shadow-sm border border-slate-200 rounded-lg min-h-[480px] space-y-3 transition-all duration-200">
+                <div class="border-b pb-2">
+                  <h3 class="font-bold text-xs text-slate-900 uppercase tracking-wide">Cambodia Academy of Digital Technology</h3>
+                  <p class="text-[10px] text-slate-500">Faculty of Digital Engineering · Department of Computer Science</p>
+                  <p class="text-xs font-bold text-slate-900 mt-1" id="docHeaderCourse">CS214: Web Design (Term 2)</p>
+                </div>
+
+                <div class="text-[11px] text-slate-700 space-y-2">
+                  <p><strong>1. Course Description:</strong> This course provides comprehensive foundations in web technologies, UI structuring, responsive design paradigms, and frontend accessibility requirements.</p>
+                  
+                  <div class="bg-blue-50/70 border border-blue-200 p-3 rounded-lg">
+                    <p class="font-bold text-blue-950 text-[11px] uppercase tracking-wide">3. Course Learning Outcomes (CLOs):</p>
+                    <p class="text-[11px] text-slate-600">Upon successful completion of this course, students will be able to:</p>
+                    <ol class="list-decimal pl-4 space-y-1.5 mt-1 text-slate-800" id="docPaperClosList">
+                      <!-- Dynamic statements -->
+                    </ol>
+                  </div>
+
+                  <p class="pt-2 text-slate-500"><strong>4. Evaluation Schema:</strong> Continuous Assessment (50%), Midterm Evaluation (20%), Final Capstone Showcase (30%).</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Editable CLO Review Panel (Simplified & cleaner cards) -->
+          <div class="lg:col-span-6 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs flex flex-col overflow-hidden">
+            
+            <div class="p-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div class="flex items-center space-x-2">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">Extracted Learning Outcomes</span>
+                <span class="text-[11px] font-semibold text-blue-600 dark:text-blue-400" id="reviewCountBadge">(3 outcomes)</span>
+              </div>
+              <button onclick="addNewOutcomeItem()" class="text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-3 py-1.5 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/60 flex items-center space-x-1 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Add Outcome</span>
+              </button>
+            </div>
+
+            <!-- Scrollable List of Outcome Cards -->
+            <div class="flex-1 p-4 overflow-y-auto space-y-3" id="editableClosContainer">
+              <!-- Rendered outcome cards -->
+            </div>
+
+            <!-- Streamlined Bottom Action Bar -->
+            <div class="p-3.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div class="flex items-center space-x-2">
+                <button onclick="discardReviewEdits()" class="px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-rose-600 font-medium transition">
+                  Discard
+                </button>
+                <button onclick="triggerRescan()" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg transition flex items-center space-x-1.5" title="Re-scan document with Gemini OCR">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-600"></i>
+                  <span>Rescan</span>
+                </button>
+              </div>
+
+              <div class="flex items-center space-x-2">
+                <button onclick="saveReviewDraft()" class="px-3.5 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 rounded-lg transition">
+                  Save Draft
+                </button>
+                <button onclick="confirmAndSaveOutcomes()" class="px-4 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition shadow-xs flex items-center space-x-1.5">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                  <span>Confirm & Save</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ================= PAGE 5: ACTIVITIES ================= -->
+      <section id="page-activities" class="hidden space-y-6">
+        
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Curriculum Activities & Audit Feed</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Shared read-only activity feed recording meaningful syllabus uploads, OCR rescans, draft edits, and confirmations across the workspace.</p>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3">
+          <div class="flex flex-col md:flex-row items-center gap-3">
+            
+            <div class="flex-1 flex items-center border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-800 w-full">
+              <select id="actSearchMode" class="text-xs font-semibold bg-slate-100 dark:bg-slate-700 px-3 py-2 border-r border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 focus:outline-none">
+                <option value="user">Search by User</option>
+                <option value="course">Search by Course</option>
+              </select>
+              <div class="flex-1 relative">
+                <input 
+                  type="text" 
+                  id="actSearchInput" 
+                  placeholder="Type query (e.g. Vitou, Web Design)..."
+                  oninput="renderActivitiesList()"
+                  class="w-full pl-3 pr-8 py-2 text-xs bg-transparent focus:outline-none text-slate-800 dark:text-slate-200"
+                />
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-2.5 top-2.5"></i>
+              </div>
+            </div>
+
+            <div class="w-full md:w-auto">
+              <select id="actDateFilter" onchange="renderActivitiesList()" class="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-700 dark:text-slate-300">
+                <option value="ALL">All Time</option>
+                <option value="TODAY">Today</option>
+                <option value="WEEK">Last 7 Days</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 pt-1 text-xs" id="actTypePillsContainer">
+            <!-- Filter pills -->
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+          <div class="p-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Chronological Audit Events</span>
+            <span class="text-[11px] text-slate-400">Read-Only Institutional Stream</span>
+          </div>
+          <div class="divide-y divide-slate-100 dark:divide-slate-800" id="activitiesFeedContainer">
+            <!-- Activities items -->
+          </div>
+          <div id="noActivitiesMessage" class="hidden p-8 text-center text-slate-400 text-xs">
+            No audit activities match the active query or filters.
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PAGE 6: ACCOUNT & PREFERENCE ================= -->
+      <section id="page-account" class="hidden max-w-3xl mx-auto w-full space-y-6">
+        
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-6">
+          <div>
+            <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Account & System Preferences</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">View institutional profile credentials and manage visual theme appearance.</p>
+          </div>
+
+          <div class="border-t border-slate-200 dark:border-slate-800 pt-5 space-y-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Institutional Profile (Read-Only)</h3>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div class="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+                <span class="text-slate-400 block text-[11px]">Full Name</span>
+                <span class="font-bold text-slate-900 dark:text-white text-sm">Vitou Porleak</span>
+              </div>
+              <div class="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+                <span class="text-slate-400 block text-[11px]">Academic Email</span>
+                <span class="font-mono text-slate-900 dark:text-white text-xs">vitou.porleak@student.cadt.edu.kh</span>
+              </div>
+              <div class="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+                <span class="text-slate-400 block text-[11px]">Institutional Affiliation</span>
+                <span class="font-bold text-slate-900 dark:text-white">Institute of Digital Technology (IDT), CADT</span>
+              </div>
+              <div class="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+                <span class="text-slate-400 block text-[11px]">Department & Team</span>
+                <span class="font-bold text-blue-600 dark:text-blue-400">Faculty of Digital Engineering (Group 15)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-200 dark:border-slate-800 pt-5 space-y-4">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Interface Appearance</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Choose visual presentation mode. Retained across browser visits.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              
+              <button 
+                type="button" 
+                onclick="setApplicationTheme('light')" 
+                id="themeOptLight" 
+                class="p-4 rounded-xl border-2 flex items-start justify-between transition text-left border-blue-600 bg-blue-50/40 dark:bg-slate-800/60"
+              >
+                <div class="flex items-center space-x-3">
+                  <div class="p-2.5 rounded-lg bg-amber-100 text-amber-700">
+                    <i data-lucide="sun" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs font-bold text-slate-900 dark:text-white">Light Standard</p>
+                    <p class="text-[11px] text-slate-500">Default crisp daytime UI</p>
+                  </div>
+                </div>
+                <div id="radioIndicatorLight" class="w-4 h-4 rounded-full border-2 border-blue-600 flex items-center justify-center">
+                  <div class="w-2 h-2 rounded-full bg-blue-600"></div>
+                </div>
+              </button>
+
+              <button 
+                type="button" 
+                onclick="setApplicationTheme('dark')" 
+                id="themeOptDark" 
+                class="p-4 rounded-xl border-2 flex items-start justify-between transition text-left border-slate-200 dark:border-slate-700 hover:border-slate-300"
+              >
+                <div class="flex items-center space-x-3">
+                  <div class="p-2.5 rounded-lg bg-indigo-950 text-indigo-300">
+                    <i data-lucide="moon" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs font-bold text-slate-900 dark:text-white">Dark Theme</p>
+                    <p class="text-[11px] text-slate-400">Low-glare deep contrast</p>
+                  </div>
+                </div>
+                <div id="radioIndicatorDark" class="w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 flex items-center justify-center">
+                  <div class="w-2 h-2 rounded-full bg-transparent"></div>
+                </div>
+              </button>
+
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
+    </main>
+
+  </div>
+
+  <!-- ================= CREATE COURSE MODAL ================= -->
+  <div id="createCourseModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 hidden">
+    <div class="bg-white dark:bg-slate-900 max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white">Create New Curriculum Course</h3>
+        <button onclick="closeCreateCourseModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <form onsubmit="handleCreateCourse(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Course Code *</label>
+          <input type="text" id="modalCourseCode" placeholder="e.g. CS344" required class="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg uppercase font-mono" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Course Title *</label>
+          <input type="text" id="modalCourseTitle" placeholder="e.g. Cloud Computing & Microservices" required class="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Study Year</label>
+            <select id="modalCourseYear" onchange="onModalYearChange(this.value)" class="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg">
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3" selected>Year 3</option>
+              <option value="4">Year 4</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Term</label>
+            <select id="modalCourseTerm" class="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg">
+              <option value="1">Term 1</option>
+              <option value="2">Term 2</option>
+            </select>
+          </div>
+        </div>
+        <!-- Added Options: Credits & Study Hours -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Credits *</label>
+            <input type="number" id="modalCourseCredits" step="0.5" min="1" max="10" value="3.0" required class="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Study Hours *</label>
+            <input type="number" id="modalCourseHours" step="1" min="1" max="300" value="60" required class="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Brief Description</label>
+          <textarea id="modalCourseDesc" rows="2" placeholder="Course scope and objectives..." class="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg"></textarea>
+        </div>
+
+        <div class="flex justify-end space-x-2 pt-2">
+          <button type="button" onclick="closeCreateCourseModal()" class="px-3 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-sm">Save Course</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 transform translate-y-20 opacity-0 transition duration-300 pointer-events-none bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2 z-50">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMsg">Action recorded</span>
+  </div>
+
+  <!-- ================= JAVASCRIPT STATE ENGINE ================= -->
+  <script>
+    const YEAR_TERM_RULES = {
+      1: 2,
+      2: 3,
+      3: 2,
+      4: 1
+    };
+
+    let COURSES_DATA = [
+      {
+        id: 'web',
+        code: 'CS214',
+        title: 'Web Design',
+        year: 2,
+        term: 2,
+        studyHours: 60,
+        credits: 3,
+        status: 'review',
+        hasSyllabus: true,
+        syllabusFile: 'CS214_Syllabus.pdf',
+        uploader: 'Dara Vann',
+        uploadedAt: '7 Nov 2026',
+        confirmedBy: null,
+        confirmedAt: null,
+        summary: 'Students design responsive interfaces, build interactive web pages with DOM manipulation, and evaluate websites for accessibility and usability.',
+        outcomes: [
+          'Build responsive web pages using semantic HTML and modern CSS layouts.',
+          'Add client interactivity to web pages using JavaScript and DOM events.',
+          'Evaluate web interfaces for accessibility, usability, and responsiveness.'
+        ]
+      },
+      {
+        id: 'alg',
+        code: 'CS221',
+        title: 'Algorithms & Data Structures',
+        year: 2,
+        term: 3,
+        studyHours: 60,
+        credits: 3,
+        status: 'confirmed',
+        hasSyllabus: true,
+        syllabusFile: 'CS221_Algorithms_Syllabus.pdf',
+        uploader: 'Vitou Porleak',
+        uploadedAt: '5 Nov 2026',
+        confirmedBy: 'Vitou Porleak',
+        confirmedAt: '5 Nov 2026',
+        summary: 'Rigorous analysis of asymptotic computational complexity, tree structures, dynamic programming, and graph algorithms.',
+        outcomes: [
+          'Analyze the time and space complexity of computational algorithms using Big-O.',
+          'Implement fundamental and non-linear data structures including heaps and trees.',
+          'Compare and benchmark sorting and searching algorithms under variable inputs.',
+          'Select and justify suitable data structures to solve real-world computing problems.'
+        ]
+      },
+      {
+        id: 'db',
+        code: 'CS225',
+        title: 'Database Design & Analysis',
+        year: 2,
+        term: 3,
+        studyHours: 60,
+        credits: 3,
+        status: 'review',
+        hasSyllabus: true,
+        syllabusFile: 'CS225_Database_Outline.docx',
+        uploader: 'Yan Sovanpisoth',
+        uploadedAt: '7 Nov 2026',
+        confirmedBy: null,
+        confirmedAt: null,
+        summary: 'Relational data modeling, schema normalization (1NF-BCNF), and SQL performance optimization.',
+        outcomes: [
+          'Design conceptual entity-relationship schemas from business domain specifications.',
+          'Apply relational normalization techniques to eliminate redundant data.',
+          'Write complex SQL queries, stored procedures, and index optimizations.'
+        ]
+      },
+      {
+        id: 'intro',
+        code: 'CS101',
+        title: 'Introduction to Computing',
+        year: 1,
+        term: 1,
+        studyHours: 45,
+        credits: 3,
+        status: 'confirmed',
+        hasSyllabus: true,
+        syllabusFile: 'CS101_Intro_Syllabus.pdf',
+        uploader: 'Sokha Meas',
+        uploadedAt: '3 Nov 2026',
+        confirmedBy: 'Sokha Meas',
+        confirmedAt: '3 Nov 2026',
+        summary: 'Foundational computer architecture, binary arithmetic, algorithmic problem solving, and CLI environments.',
+        outcomes: [
+          'Describe the architectural components and execution cycle of modern computers.',
+          'Explain fundamental computing concepts including memory hierarchy and operating systems.',
+          'Apply standard software tools to solve introductory algorithmic challenges.'
+        ]
+      },
+      {
+        id: 'se',
+        code: 'CS311',
+        title: 'Software Engineering',
+        year: 3,
+        term: 1,
+        studyHours: 60,
+        credits: 3,
+        status: 'ready',
+        hasSyllabus: true,
+        syllabusFile: 'CS311_SE_Syllabus.pdf',
+        uploader: 'Vitou Porleak',
+        uploadedAt: '6 Nov 2026',
+        confirmedBy: null,
+        confirmedAt: null,
+        summary: 'Agile development methodologies, requirements engineering, UML modeling, and automated testing.',
+        outcomes: [
+          'Gather, formalize, and document software requirements in formal SRS formats.',
+          'Use architectural models to communicate system decomposition and design decisions.',
+          'Plan and execute software test plans incorporating unit and integration testing.'
+        ]
+      },
+      {
+        id: 'game',
+        code: 'CS342',
+        title: 'Game Development',
+        year: 3,
+        term: 2,
+        studyHours: 60,
+        credits: 3,
+        status: 'empty',
+        hasSyllabus: false,
+        syllabusFile: null,
+        uploader: null,
+        uploadedAt: null,
+        confirmedBy: null,
+        confirmedAt: null,
+        summary: 'Game physics engines, state machines, 3D asset rendering, and player mechanics.',
+        outcomes: []
+      }
+    ];
+
+    let ACTIVITIES_LOG = [
+      {
+        id: 'act-1',
+        user: 'Vitou Porleak',
+        type: 'CLO_CONFIRMED',
+        actionLabel: 'Confirmed 4 Learning Outcomes',
+        courseCode: 'CS221',
+        courseTitle: 'Algorithms & Data Structures',
+        details: 'Approved exact OCR wording and taxonomy alignments.',
+        timestamp: '15 minutes ago',
+        dateGroup: 'TODAY'
+      },
+      {
+        id: 'act-2',
+        user: 'Yan Sovanpisoth',
+        type: 'RESCANNED',
+        actionLabel: 'Triggered Gemini 3.8 Flash Rescan',
+        courseCode: 'CS225',
+        courseTitle: 'Database Design & Analysis',
+        details: 'Re-analyzed CS225_Database_Outline.docx layout.',
+        timestamp: '2 hours ago',
+        dateGroup: 'TODAY'
+      },
+      {
+        id: 'act-3',
+        user: 'Dara Vann',
+        type: 'DRAFT_SAVED',
+        actionLabel: 'Saved Review Draft',
+        courseCode: 'CS214',
+        courseTitle: 'Web Design',
+        details: 'Edited CLO 2 to include modern DOM specifications.',
+        timestamp: 'Yesterday at 14:18',
+        dateGroup: 'WEEK'
+      },
+      {
+        id: 'act-4',
+        user: 'Vitou Porleak',
+        type: 'SYLLABUS_UPLOADED',
+        actionLabel: 'Uploaded New Syllabus',
+        courseCode: 'CS311',
+        courseTitle: 'Software Engineering',
+        details: 'Stored syllabus document CS311_SE_Syllabus.pdf.',
+        timestamp: '3 days ago',
+        dateGroup: 'WEEK'
+      },
+      {
+        id: 'act-5',
+        user: 'Program Coordinator',
+        type: 'EXPORTED',
+        actionLabel: 'Exported Outcome Records (CSV)',
+        courseCode: 'CS101',
+        courseTitle: 'Introduction to Computing',
+        details: 'Generated accreditation compliance CSV download.',
+        timestamp: '4 days ago',
+        dateGroup: 'WEEK'
+      }
+    ];
+
+    let activeCourseId = 'web';
+    let currentRoute = 'courses';
+    let activeExtractedReview = [];
+    let activeFilterType = 'ALL';
+    let currentWsTab = 'syllabus';
+    let docZoomLevel = 100;
+    let docCurrentPage = 1;
+
+    function initApp() {
+      const savedTheme = localStorage.getItem('cadt_theme') || 'light';
+      setApplicationTheme(savedTheme);
+
+      renderCoursesGrid();
+      updateDashboardMetrics();
+      renderDirectoryGrid();
+      populateExtractorDropdown();
+      renderActivitiesList();
+      renderActivityFilterPills();
+      lucide.createIcons();
+    }
+
+    function navigate(route) {
+      currentRoute = route;
+
+      const pages = ['signin', 'courses', 'directory', 'detail', 'extractor', 'activities', 'account'];
+      pages.forEach(p => {
+        const el = document.getElementById(`page-${p}`);
+        if (el) el.classList.add('hidden');
+      });
+
+      // Update Sidebar Nav Button Active State
+      ['courses', 'directory', 'extractor', 'activities', 'account'].forEach(tab => {
+        const btn = document.getElementById(`side-nav-${tab}`);
+        if (!btn) return;
+        const isActive = (route === tab) || (route === 'detail' && tab === 'directory');
+        if (isActive) {
+          btn.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center space-x-3 transition bg-blue-600 text-white shadow-sm";
+        } else {
+          btn.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center space-x-3 transition text-slate-400 hover:text-white hover:bg-slate-800/70";
+        }
+      });
+
+      // Update Breadcrumbs
+      const breadcrumbMap = {
+        courses: 'Courses Overview',
+        directory: 'Course Workspace Directory',
+        detail: 'Course Detail Workspace',
+        extractor: 'Extractor & Review',
+        activities: 'Activities & Audit Feed',
+        account: 'Account & Preferences'
+      };
+      document.getElementById('topBreadcrumbPage').innerText = breadcrumbMap[route] || 'Overview';
+
+      const targetEl = document.getElementById(`page-${route}`);
+      if (targetEl) targetEl.classList.remove('hidden');
+
+      if (route === 'courses') {
+        renderCoursesGrid();
+        updateDashboardMetrics();
+      } else if (route === 'directory') {
+        renderDirectoryGrid();
+      } else if (route === 'detail') {
+        renderCourseDetail();
+      } else if (route === 'extractor') {
+        prepareExtractorView();
+      } else if (route === 'activities') {
+        renderActivitiesList();
+      }
+
+      lucide.createIcons();
+      window.scrollTo(0, 0);
+    }
+
+    function onYearFilterChange(yearVal, termSelectId, callback) {
+      const year = Number(yearVal);
+      const termSelect = document.getElementById(termSelectId);
+      const prevTerm = Number(termSelect.value);
+
+      if (year === 0) {
+        termSelect.innerHTML = `
+          <option value="0">All Terms</option>
+          <option value="1">Term 1</option>
+          <option value="2">Term 2</option>
+          <option value="3">Term 3</option>
+        `;
+        termSelect.value = "0";
+      } else {
+        const maxTerms = YEAR_TERM_RULES[year] || 1;
+        let opts = `<option value="0">All Terms</option>`;
+        for (let i = 1; i <= maxTerms; i++) {
+          opts += `<option value="${i}">Term ${i}</option>`;
+        }
+        termSelect.innerHTML = opts;
+
+        if (prevTerm > maxTerms) {
+          termSelect.value = "0";
+        } else {
+          termSelect.value = String(prevTerm);
+        }
+      }
+
+      if (callback) callback();
+    }
+
+    function onModalYearChange(yearVal) {
+      const year = Number(yearVal);
+      const maxTerms = YEAR_TERM_RULES[year] || 1;
+      const termSelect = document.getElementById("modalCourseTerm");
+      let opts = "";
+      for (let i = 1; i <= maxTerms; i++) {
+        opts += `<option value="${i}">Term ${i}</option>`;
+      }
+      termSelect.innerHTML = opts;
+    }
+
+    function createCourseCardMarkup(course, clickAction) {
+      const badges = {
+        confirmed: { label: 'Confirmed', bg: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' },
+        review: { label: 'Awaiting Review', bg: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800' },
+        ready: { label: 'Syllabus Ready', bg: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800' },
+        empty: { label: 'No Syllabus', bg: 'bg-slate-100 text-slate-500 dark:bg-slate-800 border-slate-200 dark:border-slate-700' }
+      };
+
+      const b = badges[course.status] || badges.empty;
+
+      return `
+        <div onclick="${clickAction}('${course.id}')" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs hover:border-blue-400 dark:hover:border-blue-600 transition cursor-pointer flex flex-col justify-between space-y-3">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-mono font-bold text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-100 dark:border-blue-900">${course.code}</span>
+              <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full border ${b.bg}">${b.label}</span>
+            </div>
+            <h3 class="font-bold text-sm text-slate-900 dark:text-white mt-2 leading-snug">${course.title}</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Year ${course.year} · Term ${course.term} · ${course.studyHours} study hrs · ${course.credits} credits</p>
+          </div>
+
+          <div class="border-t border-slate-100 dark:border-slate-800 pt-2.5 flex items-center justify-between text-xs">
+            <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center space-x-1">
+              <i data-lucide="check" class="w-3.5 h-3.5 text-blue-600"></i>
+              <span>${course.outcomes ? course.outcomes.length : 0} confirmed CLOs</span>
+            </span>
+            <span class="text-blue-600 dark:text-blue-400 font-bold flex items-center space-x-0.5 hover:underline text-[11px]">
+              <span>Workspace</span>
+              <i data-lucide="arrow-right" class="w-3 h-3"></i>
+            </span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCoursesGrid() {
+      const container = document.getElementById('coursesCardsGrid');
+      const search = document.getElementById('courseSearchInput').value.toLowerCase().trim();
+      const yr = Number(document.getElementById('filterYear').value);
+      const tm = Number(document.getElementById('filterTerm').value);
+      const st = document.getElementById('filterStatus').value;
+
+      const filtered = COURSES_DATA.filter(c => {
+        const matchesSearch = c.code.toLowerCase().includes(search) || c.title.toLowerCase().includes(search);
+        const matchesYr = yr === 0 || c.year === yr;
+        const matchesTm = tm === 0 || c.term === tm;
+        const matchesSt = st === 'ALL' || c.status === st;
+        return matchesSearch && matchesYr && matchesTm && matchesSt;
+      });
+
+      const noMsg = document.getElementById('noCoursesMessage');
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        noMsg.classList.remove('hidden');
+        return;
+      }
+      noMsg.classList.add('hidden');
+
+      container.innerHTML = filtered.map(c => createCourseCardMarkup(c, 'openCourseDirectly')).join('');
+      lucide.createIcons();
+    }
+
+    function updateDashboardMetrics() {
+      const total = COURSES_DATA.length;
+      const withSyllabus = COURSES_DATA.filter(c => c.hasSyllabus).length;
+      const confirmed = COURSES_DATA.filter(c => c.status === 'confirmed').length;
+      const totalClos = COURSES_DATA.reduce((acc, c) => acc + (c.status === 'confirmed' ? c.outcomes.length : 0), 0);
+
+      document.getElementById('metricTotalCourses').innerText = total;
+      document.getElementById('metricSyllabusAvail').innerText = `${withSyllabus} (${Math.round((withSyllabus/total)*100)}%)`;
+      document.getElementById('metricCloCompletion').innerText = `${confirmed} (${Math.round((confirmed/total)*100)}%)`;
+      document.getElementById('metricConfirmedClos').innerText = totalClos;
+
+      const emptyCount = COURSES_DATA.filter(c => c.status === 'empty').length;
+      const readyCount = COURSES_DATA.filter(c => c.status === 'ready').length;
+      const reviewCount = COURSES_DATA.filter(c => c.status === 'review').length;
+      const confCount = COURSES_DATA.filter(c => c.status === 'confirmed').length;
+
+      document.getElementById('stackedProgressContainer').innerHTML = `
+        <div style="width: ${(emptyCount/total)*100}%" class="bg-slate-300 dark:bg-slate-700 h-full" title="No Syllabus (${emptyCount})"></div>
+        <div style="width: ${(readyCount/total)*100}%" class="bg-blue-400 h-full" title="Syllabus Ready (${readyCount})"></div>
+        <div style="width: ${(reviewCount/total)*100}%" class="bg-amber-400 h-full" title="Awaiting Review (${reviewCount})"></div>
+        <div style="width: ${(confCount/total)*100}%" class="bg-emerald-500 h-full" title="Confirmed CLOs (${confCount})"></div>
+      `;
+    }
+
+    function clearCoursesFilters() {
+      document.getElementById('courseSearchInput').value = '';
+      document.getElementById('filterYear').value = '0';
+      onYearFilterChange(0, 'filterTerm');
+      document.getElementById('filterStatus').value = 'ALL';
+      renderCoursesGrid();
+    }
+
+    function openCourseDirectly(courseId) {
+      activeCourseId = courseId;
+      navigate('detail');
+    }
+
+    function renderDirectoryGrid() {
+      const container = document.getElementById('dirCardsGrid');
+      const search = document.getElementById('dirSearchInput').value.toLowerCase().trim();
+      const yr = Number(document.getElementById('dirFilterYear').value);
+      const tm = Number(document.getElementById('dirFilterTerm').value);
+
+      const list = [...COURSES_DATA].sort((a,b) => a.title.localeCompare(b.title));
+
+      const filtered = list.filter(c => {
+        const matchesSearch = c.code.toLowerCase().includes(search) || c.title.toLowerCase().includes(search);
+        const matchesYr = yr === 0 || c.year === yr;
+        const matchesTm = tm === 0 || c.term === tm;
+        return matchesSearch && matchesYr && matchesTm;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="col-span-3 p-8 text-center text-slate-400 text-xs">No matching courses in directory.</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(c => createCourseCardMarkup(c, 'openCourseDirectly')).join('');
+      lucide.createIcons();
+    }
+
+    function clearDirFilters() {
+      document.getElementById('dirSearchInput').value = '';
+      document.getElementById('dirFilterYear').value = '0';
+      onYearFilterChange(0, 'dirFilterTerm');
+      renderDirectoryGrid();
+    }
+
+    function renderCourseDetail() {
+      const course = COURSES_DATA.find(c => c.id === activeCourseId) || COURSES_DATA[0];
+
+      document.getElementById('wsCourseCode').innerText = course.code;
+      document.getElementById('wsCourseTitle').innerText = course.title;
+      document.getElementById('wsAcademicPeriod').innerText = `Year ${course.year} · Term ${course.term} · ${course.credits} Credits (${course.studyHours} study hours)`;
+      document.getElementById('metaCourseCode').innerText = course.code;
+      document.getElementById('metaPeriod').innerText = `Year ${course.year} · Term ${course.term}`;
+      document.getElementById('metaHours').innerText = `${course.studyHours} hours`;
+      document.getElementById('metaCredits').innerText = `${course.credits}.0`;
+
+      document.getElementById('wsDetailSyllabusName').innerText = course.syllabusFile || "No syllabus document attached";
+      document.getElementById('wsDetailSyllabusMeta').innerText = course.hasSyllabus 
+        ? `Uploaded by ${course.uploader || 'Vitou Porleak'} · ${course.uploadedAt || 'Recent'}`
+        : "Upload required before OCR review";
+      document.getElementById('wsCourseSummaryText').innerText = course.summary;
+
+      const closContainer = document.getElementById('wsConfirmedClosContainer');
+      document.getElementById('wsClosVerifiedCount').innerText = `${course.outcomes.length} outcomes confirmed`;
+
+      if (course.outcomes.length === 0) {
+        closContainer.innerHTML = `
+          <div class="p-6 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
+            <i data-lucide="alert-circle" class="w-6 h-6 mx-auto text-amber-500"></i>
+            <p class="text-xs text-slate-500">No confirmed outcomes yet. Extract syllabus and confirm statements in Extractor.</p>
+            <button onclick="triggerExtractForActiveCourse()" class="text-xs font-bold text-blue-600 hover:underline">Open Extractor &rarr;</button>
+          </div>
+        `;
+      } else {
+        closContainer.innerHTML = course.outcomes.map((s, idx) => `
+          <div class="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 flex items-start space-x-3 text-xs">
+            <span class="font-mono font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shrink-0">CLO ${idx+1}</span>
+            <p class="text-slate-800 dark:text-slate-200 leading-relaxed font-medium">${s}</p>
+          </div>
+        `).join('');
+      }
+
+      const draftsContainer = document.getElementById('wsDraftsContainer');
+      if (course.status === 'review') {
+        draftsContainer.innerHTML = `
+          <p class="text-xs font-semibold text-amber-700 dark:text-amber-400">1 review draft is saved and waiting for academic confirmation.</p>
+          <button onclick="triggerExtractForActiveCourse()" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-sm">
+            Continue Review in Extractor &rarr;
+          </button>
+        `;
+      } else {
+        draftsContainer.innerHTML = `<p class="text-xs text-slate-400">No active unfinished drafts for this course.</p>`;
+      }
+
+      const historyContainer = document.getElementById('wsHistoryTimeline');
+      historyContainer.innerHTML = `
+        <div class="border-l-2 border-emerald-500 pl-3 py-1">
+          <p class="font-bold text-slate-800 dark:text-slate-200">Outcome Review Version 1.0</p>
+          <p class="text-[11px] text-slate-400">Validated by ${course.confirmedBy || 'Vitou Porleak'} · ${course.confirmedAt || 'Recent'}</p>
+        </div>
+        <div class="border-l-2 border-blue-400 pl-3 py-1">
+          <p class="font-bold text-slate-800 dark:text-slate-200">Gemini 3.8 Flash OCR Extracted</p>
+          <p class="text-[11px] text-slate-400">${course.outcomes.length} statements parsed from ${course.syllabusFile || 'Syllabus'}</p>
+        </div>
+        <div class="border-l-2 border-slate-300 dark:border-slate-700 pl-3 py-1">
+          <p class="font-bold text-slate-800 dark:text-slate-200">Initial Syllabus Document Uploaded</p>
+          <p class="text-[11px] text-slate-400">By ${course.uploader || 'Vitou Porleak'} · ${course.uploadedAt || 'Initial'}</p>
+        </div>
+      `;
+
+      switchWsTab('syllabus');
+      lucide.createIcons();
+    }
+
+    function switchWsTab(tabId) {
+      currentWsTab = tabId;
+      ['syllabus', 'clos', 'drafts', 'history'].forEach(t => {
+        const btn = document.getElementById(`wstab-${t}`);
+        const pane = document.getElementById(`wspane-${t}`);
+        if (t === tabId) {
+          btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300";
+          pane.classList.remove('hidden');
+        } else {
+          btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800";
+          pane.classList.add('hidden');
+        }
+      });
+      lucide.createIcons();
+    }
+
+    function triggerExtractForActiveCourse() {
+      navigate('extractor');
+    }
+
+    function exportWorkspaceClos(format) {
+      const course = COURSES_DATA.find(c => c.id === activeCourseId);
+      if (!course || course.outcomes.length === 0) {
+        showToast("No confirmed outcomes to export");
+        return;
+      }
+
+      let dataStr, filename;
+      if (format === 'json') {
+        dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+          courseCode: course.code,
+          courseTitle: course.title,
+          academicYear: `Year ${course.year} Term ${course.term}`,
+          confirmedOutcomes: course.outcomes
+        }, null, 2));
+        filename = `${course.code}_CLOs_${new Date().toISOString().slice(0,10)}.json`;
+      } else {
+        const rows = [["CLO Identifier", "Outcome Statement", "Course Code"]];
+        course.outcomes.forEach((stmt, i) => rows.push([`CLO ${i+1}`, `"${stmt.replace(/"/g, '""')}"`, course.code]));
+        dataStr = "data:text/csv;charset=utf-8," + encodeURI(rows.map(r => r.join(",")).join("\n"));
+        filename = `${course.code}_CLOs_${new Date().toISOString().slice(0,10)}.csv`;
+      }
+
+      const link = document.createElement("a");
+      link.href = dataStr;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      logMeaningfulActivity({
+        user: 'Vitou Porleak',
+        type: 'EXPORTED',
+        actionLabel: `Exported Outcome Records (${format.toUpperCase()})`,
+        courseCode: course.code,
+        courseTitle: course.title,
+        details: `Saved ${course.code} outcome deliverable file.`
+      });
+
+      showToast(`Exported ${course.code} outcomes as ${format.toUpperCase()}`);
+    }
+
+    function populateExtractorDropdown() {
+      const select = document.getElementById('extractorCourseSelect');
+      select.innerHTML = COURSES_DATA.map(c => `<option value="${c.id}">${c.code} · ${c.title}</option>`).join('');
+    }
+
+    function syncExtractorCourse(courseId) {
+      activeCourseId = courseId;
+      prepareExtractorView();
+    }
+
+    function prepareExtractorView() {
+      const course = COURSES_DATA.find(c => c.id === activeCourseId) || COURSES_DATA[0];
+      document.getElementById('extractorCourseSelect').value = course.id;
+      document.getElementById('previewDocName').innerText = course.syllabusFile || `${course.code}_Syllabus.pdf`;
+      document.getElementById('docHeaderCourse').innerText = `${course.code}: ${course.title} (Year ${course.year} · Term ${course.term})`;
+
+      activeExtractedReview = (course.outcomes && course.outcomes.length > 0) 
+        ? [...course.outcomes] 
+        : [
+          'Build responsive web pages using semantic HTML and modern CSS layouts.',
+          'Add client interactivity to web pages using JavaScript and DOM events.',
+          'Evaluate web interfaces for accessibility, usability, and responsiveness.'
+        ];
+
+      renderExtractorPaperOutcomes();
+      renderEditableClosPanel();
+      lucide.createIcons();
+    }
+
+    function renderExtractorPaperOutcomes() {
+      const list = document.getElementById('docPaperClosList');
+      list.innerHTML = activeExtractedReview.map((s, i) => `
+        <li class="bg-yellow-100/70 dark:bg-yellow-200/90 text-slate-900 px-1.5 py-0.5 rounded font-sans leading-relaxed">
+          ${s}
+        </li>
+      `).join('');
+    }
+
+    function renderEditableClosPanel() {
+      const container = document.getElementById('editableClosContainer');
+      const countEl = document.getElementById('reviewCountBadge');
+      if (countEl) countEl.innerText = `(${activeExtractedReview.length} outcomes)`;
+
+      if (activeExtractedReview.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 text-center text-slate-400 text-xs border border-dashed border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
+            <p>No outcomes listed. Click '+ Add Outcome' to insert a statement.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = activeExtractedReview.map((stmt, idx) => `
+        <div class="p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2 hover:border-slate-300 dark:hover:border-slate-600 transition">
+          <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center space-x-2">
+              <span class="font-mono font-bold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 text-[11px]">
+                CLO ${idx + 1}
+              </span>
+            </div>
+            <div class="flex items-center space-x-1">
+              <button onclick="moveOutcome(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-20 rounded" title="Move Up">
+                <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="deleteOutcome(${idx})" class="p-1 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 rounded transition" title="Delete Statement">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          <textarea 
+            rows="2" 
+            onchange="updateOutcomeText(${idx}, this.value)" 
+            class="w-full text-xs p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800 dark:text-slate-200 resize-none leading-relaxed"
+          >${stmt}</textarea>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function updateOutcomeText(idx, val) {
+      activeExtractedReview[idx] = val;
+      renderExtractorPaperOutcomes();
+    }
+
+    function moveOutcome(idx, delta) {
+      const target = idx + delta;
+      if (target < 0 || target >= activeExtractedReview.length) return;
+      const tmp = activeExtractedReview[idx];
+      activeExtractedReview[idx] = activeExtractedReview[target];
+      activeExtractedReview[target] = tmp;
+      renderEditableClosPanel();
+      renderExtractorPaperOutcomes();
+    }
+
+    function deleteOutcome(idx) {
+      activeExtractedReview.splice(idx, 1);
+      renderEditableClosPanel();
+      renderExtractorPaperOutcomes();
+    }
+
+    function addNewOutcomeItem() {
+      activeExtractedReview.push("Enter verified outcome statement verbatim from syllabus...");
+      renderEditableClosPanel();
+      renderExtractorPaperOutcomes();
+    }
+
+    function discardReviewEdits() {
+      if (confirm("Discard all unsaved edits? Earlier saved records remain safe.")) {
+        prepareExtractorView();
+        showToast("Unsaved edits discarded");
+      }
+    }
+
+    function saveReviewDraft() {
+      const course = COURSES_DATA.find(c => c.id === activeCourseId);
+      course.outcomes = [...activeExtractedReview];
+      course.status = 'review';
+      
+      logMeaningfulActivity({
+        user: 'Vitou Porleak',
+        type: 'DRAFT_SAVED',
+        actionLabel: 'Saved Review Draft',
+        courseCode: course.code,
+        courseTitle: course.title,
+        details: `Saved ${activeExtractedReview.length} CLO statements as editable draft.`
+      });
+
+      showToast("Draft saved to Course Workspace");
+      navigate('detail');
+    }
+
+    function triggerRescan() {
+      const card = document.getElementById('extractionProgressCard');
+      card.classList.remove('hidden');
+
+      let pct = 30;
+      const t = setInterval(() => {
+        pct += 35;
+        document.getElementById('ocrProgressBar').style.width = `${pct}%`;
+        document.getElementById('ocrProgressPercent').innerText = `${pct}%`;
+
+        if (pct >= 100) {
+          clearInterval(t);
+          card.classList.add('hidden');
+          const course = COURSES_DATA.find(c => c.id === activeCourseId);
+          
+          logMeaningfulActivity({
+            user: 'Vitou Porleak',
+            type: 'RESCANNED',
+            actionLabel: 'Triggered Gemini 3.8 Flash Rescan',
+            courseCode: course.code,
+            courseTitle: course.title,
+            details: `Reparsed statements from ${course.syllabusFile || 'Syllabus'}.`
+          });
+
+          showToast("Syllabus rescanned with Gemini 3.8 Flash OCR");
+          prepareExtractorView();
+        }
+      }, 300);
+    }
+
+    function confirmAndSaveOutcomes() {
+      if (activeExtractedReview.length === 0 || activeExtractedReview.some(s => !s.trim())) {
+        alert("Cannot confirm: Outcomes list cannot be empty or contain blank statements.");
+        return;
+      }
+
+      const course = COURSES_DATA.find(c => c.id === activeCourseId);
+      course.outcomes = [...activeExtractedReview];
+      course.status = 'confirmed';
+      course.confirmedBy = 'Vitou Porleak';
+      course.confirmedAt = 'Just now';
+
+      logMeaningfulActivity({
+        user: 'Vitou Porleak',
+        type: 'CLO_CONFIRMED',
+        actionLabel: `Confirmed ${course.outcomes.length} Learning Outcomes`,
+        courseCode: course.code,
+        courseTitle: course.title,
+        details: 'Approved finalized CLO statements for institutional curriculum review.'
+      });
+
+      showToast("CLOs confirmed & recorded successfully");
+      navigate('detail');
+    }
+
+    function handleFileExtractionUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const course = COURSES_DATA.find(c => c.id === activeCourseId);
+      course.hasSyllabus = true;
+      course.syllabusFile = file.name;
+      course.uploader = 'Vitou Porleak';
+      course.uploadedAt = 'Just now';
+
+      document.getElementById('previewDocName').innerText = file.name;
+      document.getElementById('extractorUploadLabel').innerText = `Uploaded: ${file.name}`;
+
+      triggerRescan();
+    }
+
+    function toggleDocZoom() {
+      docZoomLevel = (docZoomLevel === 100) ? 125 : 100;
+      document.getElementById('zoomLabel').innerText = `${docZoomLevel}%`;
+      const canvas = document.getElementById('paperCanvas');
+      canvas.style.transform = (docZoomLevel === 125) ? "scale(1.05)" : "scale(1.0)";
+      canvas.style.transformOrigin = "top left";
+    }
+
+    function prevDocPage() {
+      docCurrentPage = Math.max(1, docCurrentPage - 1);
+      updateDocPageDisplay();
+    }
+    function nextDocPage() {
+      docCurrentPage = Math.min(2, docCurrentPage + 1);
+      updateDocPageDisplay();
+    }
+    function updateDocPageDisplay() {
+      document.getElementById('previewPageIndicator').innerText = `Page ${docCurrentPage} of 2`;
+      document.getElementById('docPageFooter').innerText = `${docCurrentPage} / 2`;
+    }
+
+    function renderActivityFilterPills() {
+      const container = document.getElementById('actTypePillsContainer');
+      const types = [
+        { id: 'ALL', label: 'All Activities' },
+        { id: 'COURSE_CREATED', label: 'Course Created' },
+        { id: 'SYLLABUS_UPLOADED', label: 'Syllabus Uploaded' },
+        { id: 'RESCANNED', label: 'Gemini Rescanned' },
+        { id: 'CLO_CONFIRMED', label: 'CLOs Confirmed' },
+        { id: 'DRAFT_SAVED', label: 'Draft Saved' },
+        { id: 'EXPORTED', label: 'Exported' }
+      ];
+
+      container.innerHTML = types.map(t => {
+        const isAct = activeFilterType === t.id;
+        const cls = isAct 
+          ? "bg-blue-600 text-white font-bold" 
+          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700";
+        return `<button onclick="setActFilterType('${t.id}')" class="px-3 py-1 rounded-full text-[11px] transition ${cls}">${t.label}</button>`;
+      }).join('');
+    }
+
+    function setActFilterType(typeId) {
+      activeFilterType = typeId;
+      renderActivityFilterPills();
+      renderActivitiesList();
+    }
+
+    function renderActivitiesList() {
+      const container = document.getElementById('activitiesFeedContainer');
+      const searchMode = document.getElementById('actSearchMode').value;
+      const query = document.getElementById('actSearchInput').value.toLowerCase().trim();
+      const dateFilter = document.getElementById('actDateFilter').value;
+
+      const filtered = ACTIVITIES_LOG.filter(item => {
+        let matchesQuery = true;
+        if (query) {
+          if (searchMode === 'user') {
+            matchesQuery = item.user.toLowerCase().includes(query);
+          } else {
+            matchesQuery = item.courseCode.toLowerCase().includes(query) || item.courseTitle.toLowerCase().includes(query);
+          }
+        }
+
+        const matchesType = (activeFilterType === 'ALL') || (item.type === activeFilterType);
+
+        let matchesDate = true;
+        if (dateFilter === 'TODAY') matchesDate = (item.dateGroup === 'TODAY');
+        if (dateFilter === 'WEEK') matchesDate = (item.dateGroup === 'TODAY' || item.dateGroup === 'WEEK');
+
+        return matchesQuery && matchesType && matchesDate;
+      });
+
+      const noMsg = document.getElementById('noActivitiesMessage');
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        noMsg.classList.remove('hidden');
+        return;
+      }
+      noMsg.classList.add('hidden');
+
+      const typeBadges = {
+        CLO_CONFIRMED: { text: 'CLO Confirmation', color: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' },
+        RESCANNED: { text: 'OCR Rescan', color: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800' },
+        DRAFT_SAVED: { text: 'Draft Saved', color: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300 border border-amber-200 dark:border-amber-800' },
+        SYLLABUS_UPLOADED: { text: 'Syllabus Upload', color: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800' },
+        EXPORTED: { text: 'Export', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700' },
+        COURSE_CREATED: { text: 'Course Added', color: 'bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300 border border-purple-200 dark:border-purple-800' }
+      };
+
+      container.innerHTML = filtered.map(act => {
+        const b = typeBadges[act.type] || typeBadges.EXPORTED;
+        return `
+          <div class="p-4 flex items-start justify-between hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+            <div class="flex items-start space-x-3">
+              <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center font-bold text-xs text-blue-700 dark:text-blue-300 shrink-0">
+                ${act.user.slice(0, 2).toUpperCase()}
+              </div>
+              <div class="space-y-0.5 text-xs">
+                <div class="flex items-center space-x-2">
+                  <span class="font-bold text-slate-900 dark:text-white">${act.user}</span>
+                  <span class="text-slate-400">·</span>
+                  <span class="text-slate-600 dark:text-slate-300 font-medium">${act.actionLabel}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${b.color}">${b.text}</span>
+                </div>
+                <p class="text-slate-500 dark:text-slate-400 font-mono text-[11px]">${act.courseCode}: ${act.courseTitle}</p>
+                <p class="text-slate-600 dark:text-slate-300 text-[11px] pt-0.5">${act.details}</p>
+              </div>
+            </div>
+            <span class="text-[11px] text-slate-400 whitespace-nowrap pl-2">${act.timestamp}</span>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function logMeaningfulActivity(entry) {
+      ACTIVITIES_LOG.unshift({
+        id: 'act_' + Date.now(),
+        user: entry.user || 'Vitou Porleak',
+        type: entry.type,
+        actionLabel: entry.actionLabel,
+        courseCode: entry.courseCode,
+        courseTitle: entry.courseTitle,
+        details: entry.details,
+        timestamp: 'Just now',
+        dateGroup: 'TODAY'
+      });
+      renderActivitiesList();
+    }
+
+    function setApplicationTheme(theme) {
+      localStorage.setItem('cadt_theme', theme);
+      const root = document.documentElement;
+
+      const optLight = document.getElementById('themeOptLight');
+      const optDark = document.getElementById('themeOptDark');
+      const radLight = document.getElementById('radioIndicatorLight');
+      const radDark = document.getElementById('radioIndicatorDark');
+
+      if (theme === 'dark') {
+        root.classList.add('dark');
+        if (optDark) {
+          optDark.className = "p-4 rounded-xl border-2 flex items-start justify-between transition text-left border-blue-600 bg-slate-800 text-white";
+          optLight.className = "p-4 rounded-xl border-2 flex items-start justify-between transition text-left border-slate-200 dark:border-slate-700 text-slate-400";
+          radDark.innerHTML = `<div class="w-2 h-2 rounded-full bg-blue-600"></div>`;
+          radDark.className = "w-4 h-4 rounded-full border-2 border-blue-600 flex items-center justify-center";
+          radLight.innerHTML = `<div class="w-2 h-2 rounded-full bg-transparent"></div>`;
+          radLight.className = "w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 flex items-center justify-center";
+        }
+      } else {
+        root.classList.remove('dark');
+        if (optLight) {
+          optLight.className = "p-4 rounded-xl border-2 flex items-start justify-between transition text-left border-blue-600 bg-blue-50/40";
+          optDark.className = "p-4 rounded-xl border-2 flex items-start justify-between transition text-left border-slate-200 hover:border-slate-300";
+          radLight.innerHTML = `<div class="w-2 h-2 rounded-full bg-blue-600"></div>`;
+          radLight.className = "w-4 h-4 rounded-full border-2 border-blue-600 flex items-center justify-center";
+          radDark.innerHTML = `<div class="w-2 h-2 rounded-full bg-transparent"></div>`;
+          radDark.className = "w-4 h-4 rounded-full border-2 border-slate-300 flex items-center justify-center";
+        }
+      }
+    }
+
+    function openCreateCourseModal() {
+      document.getElementById('createCourseModal').classList.remove('hidden');
+    }
+    function closeCreateCourseModal() {
+      document.getElementById('createCourseModal').classList.add('hidden');
+    }
+
+    function handleCreateCourse(e) {
+      e.preventDefault();
+      const code = document.getElementById('modalCourseCode').value.trim().toUpperCase();
+      const title = document.getElementById('modalCourseTitle').value.trim();
+      const yr = Number(document.getElementById('modalCourseYear').value);
+      const tm = Number(document.getElementById('modalCourseTerm').value);
+      const creds = parseFloat(document.getElementById('modalCourseCredits').value) || 3.0;
+      const hrs = parseInt(document.getElementById('modalCourseHours').value, 10) || 60;
+      const desc = document.getElementById('modalCourseDesc').value.trim();
+
+      if (COURSES_DATA.some(c => c.code === code)) {
+        alert(`Duplicate detected: A course with code ${code} already exists.`);
+        return;
+      }
+
+      const newId = 'c_' + Date.now();
+      const newCourse = {
+        id: newId,
+        code,
+        title,
+        year: yr,
+        term: tm,
+        studyHours: hrs,
+        credits: creds,
+        status: 'empty',
+        hasSyllabus: false,
+        syllabusFile: null,
+        uploader: null,
+        uploadedAt: null,
+        confirmedBy: null,
+        confirmedAt: null,
+        summary: desc || 'Course objectives and syllabus pending intake.',
+        outcomes: []
+      };
+
+      COURSES_DATA.unshift(newCourse);
+      closeCreateCourseModal();
+
+      logMeaningfulActivity({
+        user: 'Vitou Porleak',
+        type: 'COURSE_CREATED',
+        actionLabel: 'Created New Course Record',
+        courseCode: code,
+        courseTitle: title,
+        details: `Initialized course record under Year ${yr} Term ${tm}.`
+      });
+
+      showToast(`Created course ${code}: ${title}`);
+      renderCoursesGrid();
+      updateDashboardMetrics();
+      renderDirectoryGrid();
+      populateExtractorDropdown();
+    }
+
+    function handleSignIn(e) {
+      e.preventDefault();
+      showToast("Signed in as Vitou Porleak");
+      navigate('courses');
+    }
+
+    function signOut() {
+      showToast("Signed out of shared workspace");
+      navigate('signin');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').innerText = msg;
+      toast.classList.remove('opacity-0', 'translate-y-20', 'pointer-events-none');
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-20', 'pointer-events-none');
+      }, 2500);
+    }
+
+    window.onload = initApp;
+  </script>
+</body>
+</html>
