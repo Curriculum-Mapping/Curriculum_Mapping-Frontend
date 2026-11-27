@@ -1,5 +1,5 @@
-import { Activity, FolderKanban, LayoutGrid, LogOut, ScanText, UserCog, Workflow } from 'lucide-react'
-import { useState } from 'react'
+import { Activity, FolderKanban, LayoutGrid, LogOut, Menu, ScanText, UserCog, Workflow, X } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { homeFor, request } from '../features/auth/api'
 import type { Profile } from '../features/auth/api'
@@ -21,6 +21,8 @@ export default function WorkspaceLayout({
   onSignedOut: () => void
 }) {
   const { pathname } = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const mobileMenu = useRef<HTMLButtonElement>(null)
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
   const needsSetup = profile.hasCompletedOnboarding === false
@@ -43,19 +45,31 @@ export default function WorkspaceLayout({
 
   return (
     <div className="workspace" data-theme={profile.theme}>
-      <aside className="sidebar">
+      <aside className="sidebar" data-menu-open={menuOpen} onKeyDown={(event) => {
+        if (event.key === 'Escape' && menuOpen) {
+          setMenuOpen(false)
+          mobileMenu.current?.focus()
+        }
+      }}>
         <div className="sidebar-main">
-          <Link className="brand" to={homeFor(profile)}>
-            <span className="brand-mark" aria-hidden="true">C</span>
-            <span><strong>Curriculum Mapping</strong><small>CADT IDT · Group 15</small></span>
-          </Link>
+          <div className="sidebar-brand-row">
+            <Link className="brand" to={homeFor(profile)} onClick={() => setMenuOpen(false)}>
+              <span className="brand-mark" aria-hidden="true">C</span>
+              <span><strong>Curriculum Mapping</strong><small>CADT IDT · Group 15</small></span>
+            </Link>
+            <button type="button" className="mobile-menu-toggle" ref={mobileMenu} aria-label="Workspace menu"
+              aria-expanded={menuOpen} aria-controls={needsSetup ? 'workspace-account' : 'workspace-menu workspace-account'}
+              onClick={() => setMenuOpen(!menuOpen)}>
+              {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+            </button>
+          </div>
           {!needsSetup && (
-            <nav aria-label="Workspace Menu">
+            <nav id="workspace-menu" aria-label="Workspace Menu">
               <div className="menu-label">Workspace Menu</div>
               {navigation
                 .filter((item) => !item.coordinator || profile.role === 'PROGRAM_COORDINATOR')
                 .map(({ path, label, icon: Icon }) => path ? (
-                  <NavLink key={path} className="nav-item" to={path}>
+                  <NavLink key={path} className="nav-item" to={path} onClick={() => setMenuOpen(false)}>
                     <Icon size={16} aria-hidden="true" /> {label}
                   </NavLink>
                 ) : (
@@ -67,7 +81,7 @@ export default function WorkspaceLayout({
             </nav>
           )}
         </div>
-        <footer className="sidebar-footer">
+        <footer id="workspace-account" className="sidebar-footer">
           <div className="account-summary">
             <span className="avatar" aria-hidden="true">{initials}</span>
             <div>

@@ -4,21 +4,27 @@ import { ApiError, homeFor, request } from './features/auth/api'
 import type { Profile } from './features/auth/api'
 import WorkspaceLayout from './layout/WorkspaceLayout'
 import SignIn from './pages/SignIn'
+import Extractor, { ConfirmedCloView } from './pages/Extractor'
+import { extractorPath } from './features/extractor/api'
 
 function FeaturePage({
   endpoint,
   secondary,
   onExpired,
+  action,
 }: {
   endpoint: string
   secondary?: string
   onExpired: () => void
+  action?: React.ReactNode
 }) {
   const [failure, setFailure] = useState('')
+  const [loaded, setLoaded] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
     const endpoints = secondary ? [endpoint, secondary] : [endpoint]
     Promise.all(endpoints.map((path) => request<void>(path, { signal: controller.signal })))
+      .then(() => { if (!controller.signal.aborted) setLoaded(true) })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
         if (error instanceof ApiError && error.status === 401) {
@@ -30,20 +36,17 @@ function FeaturePage({
     return () => controller.abort()
   }, [endpoint, secondary, onExpired])
 
-  return failure ? <p role="alert">{failure}</p> : null
+  return failure ? <p role="alert">{failure}</p> : loaded && action ? <div className="extractor">{action}</div> : null
 }
 
-function CourseFeaturePage({ extractor, onExpired }: { extractor?: boolean; onExpired: () => void }) {
+function CourseFeaturePage({ onExpired }: { onExpired: () => void }) {
   const { courseId } = useParams()
   const [search] = useSearchParams()
-  const id = extractor ? search.get('courseId') : courseId
-  const detail = id ? `/courses/${encodeURIComponent(id)}` : undefined
-
-  if (extractor) {
-    return <FeaturePage key={detail ?? 'extractor'} endpoint="/courses" secondary={detail} onExpired={onExpired} />
-  }
-  if (!detail) return null
-  return <FeaturePage key={detail} endpoint={detail} secondary={`${detail}/history`} onExpired={onExpired} />
+  if (!courseId) return null
+  const detail = `/courses/${encodeURIComponent(courseId)}`
+  if (search.get('tab') === 'confirmed-clos') return <ConfirmedCloView key={courseId} courseId={courseId} onExpired={onExpired} />
+  return <FeaturePage key={detail} endpoint={detail} secondary={`${detail}/history`} onExpired={onExpired}
+    action={<Link className="extractor-button" to={extractorPath(courseId)}>Open Extractor</Link>} />
 }
 
 function AccountRoutes() {
@@ -111,7 +114,7 @@ function AccountRoutes() {
           <Route path="/course-overview" element={coordinator ? page('/courses/overview', '/courses') : denied} />
           <Route path="/course-workspace" element={page('/courses')} />
           <Route path="/course-workspace/:courseId" element={<CourseFeaturePage onExpired={clearSession} />} />
-          <Route path="/extractor" element={<CourseFeaturePage extractor onExpired={clearSession} />} />
+          <Route path="/extractor" element={<Extractor coordinator={coordinator} onExpired={clearSession} />} />
           <Route path="/activities" element={coordinator ? page('/activities') : denied} />
           <Route path="/account" element={page('/auth/me')} />
           <Route path="*" element={<Navigate to={home} replace />} />
