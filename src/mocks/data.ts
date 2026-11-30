@@ -17,6 +17,15 @@ export const newLecturerFixture: Profile = {
   hasCompletedOnboarding: false, courseIds: [],
 }
 
+export const databaseLecturerFixture: Profile = {
+  ...lecturerFixture,
+  id: 'user-lecturer-database',
+  displayName: 'Yan Sovanpisoth',
+  email: 'yan.sovanpisoth@cadt.edu.kh',
+  hasCompletedOnboarding: true,
+  courseIds: ['ay26-cs225', 'ay26-cs221'],
+}
+
 const p = (id: string, academicYear: string, studyYear: number, term: number) => ({ id, academicYear, studyYear, term })
 
 export const seedCourses: Course[] = [

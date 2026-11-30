@@ -1,0 +1,58 @@
+/*
+ * Application design configuration
+ * Change these values to update branding and sizing across the frontend.
+ */
+:root {
+  /* Brand */
+  --brand-primary: #2563eb;
+  --brand-primary-hover: #1d4ed8;
+  --brand-primary-strong: #004ac6;
+  --brand-primary-soft: #e5eeff;
+  --brand-primary-subtle: #eff6ff;
+  --brand-primary-border: #bfdbfe;
+  --brand-focus-ring: #2563eb;
+
+  /* Semantic colors */
+  --color-success: #047857;
+  --color-warning: #854d0e;
+  --color-danger: #be123c;
+  --color-info: #1e40af;
+
+  /* Font families */
+  --font-body: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-heading: "Plus Jakarta Sans", var(--font-body);
+  --font-code: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Type scale: increase or decrease these values to resize the whole UI */
+  --text-caption: 0.75rem;       /* 12px */
+  --text-sm: 0.8125rem;          /* 13px */
+  --text-body: 0.875rem;         /* 14px */
+  --text-emphasis: 1rem;         /* 16px */
+  --text-card-title: 1.0625rem;  /* 17px */
+  --text-section-title: 1.25rem; /* 20px */
+  --text-page-title: 1.875rem;   /* 30px */
+  --text-metric: 1.875rem;       /* 30px */
+  --line-height-body: 1.55;
+  --line-height-tight: 1.25;
+
+  /* Shared component sizing */
+  --control-height: 2.625rem;
+  --radius-control: 0.5rem;
+  --radius-panel: 0.625rem;
+  --sidebar-width: 16rem;
+
+  /* Legacy aliases: existing screens inherit the configurable brand */
+  --blue: var(--brand-primary);
+  --blue-dark: var(--brand-primary-strong);
+  --blue-soft: var(--brand-primary-soft);
+}
+
+.app-shell {
+  --blue-soft: var(--brand-primary-soft);
+}
+
+.app-shell[data-theme='dark'] {
+  --brand-primary-soft: #172554;
+  --brand-primary-subtle: #122b50;
+  --brand-primary-border: #284876;
+}

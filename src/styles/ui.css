@@ -1,0 +1,130 @@
+@layer components {
+  .ui-button {
+    min-height: var(--control-height);
+    border-radius: var(--radius-control);
+    font-size: var(--text-sm);
+    @apply inline-flex items-center justify-center gap-2 border border-transparent px-3.5 py-2 font-bold transition-colors duration-150;
+  }
+
+  .ui-button:disabled {
+    @apply cursor-not-allowed opacity-45;
+  }
+
+  .ui-button--primary {
+    background: var(--brand-primary);
+    color: white;
+    @apply shadow-sm;
+  }
+
+  .ui-button--primary:hover {
+    background: var(--brand-primary-hover);
+  }
+
+  .ui-button--secondary {
+    background: var(--panel);
+    border-color: var(--line);
+    color: var(--body);
+  }
+
+  .ui-button--secondary:hover {
+    @apply border-slate-400;
+  }
+
+  .ui-button--ghost {
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .ui-button--danger {
+    @apply bg-rose-600 text-white hover:bg-rose-700;
+  }
+
+  .ui-page-header {
+    @apply flex items-end justify-between gap-5;
+  }
+
+  .ui-page-header__title {
+    margin: 4px 0 5px;
+    color: var(--ink);
+    font-family: var(--font-heading);
+    font-size: var(--text-page-title);
+    @apply font-bold leading-tight tracking-[-0.6px];
+  }
+
+  .ui-page-header__description {
+    color: var(--muted);
+    font-size: var(--text-body);
+    @apply m-0 max-w-3xl leading-relaxed;
+  }
+
+  .ui-empty-state {
+    color: var(--muted);
+    @apply grid min-h-70 place-content-center justify-items-center text-center;
+  }
+
+  .ui-empty-state--compact {
+    @apply min-h-45;
+  }
+
+  .ui-empty-state__icon {
+    @apply mb-3 text-[34px] text-slate-400;
+  }
+
+  .ui-empty-state--compact .ui-empty-state__icon {
+    @apply text-[26px];
+  }
+
+  .ui-empty-state__title {
+    color: var(--ink);
+    font-family: var(--font-heading);
+    font-size: var(--text-section-title);
+    @apply m-0 font-bold;
+  }
+
+  .ui-empty-state__description {
+    font-size: var(--text-body);
+    @apply mt-1 mb-3.5 max-w-md leading-relaxed;
+  }
+
+  .ui-pagination {
+    @apply flex items-center justify-between gap-4;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .ui-pagination p {
+    @apply m-0;
+  }
+
+  .ui-pagination > div {
+    @apply flex items-center gap-3;
+  }
+
+  .ui-pagination button {
+    min-height: var(--control-height);
+    border-color: var(--line);
+    border-radius: var(--radius-control);
+    background: var(--panel);
+    color: var(--body);
+    @apply inline-flex items-center gap-1.5 border px-3 py-2 font-bold;
+  }
+
+  .ui-pagination button:hover:not(:disabled) {
+    border-color: var(--brand-primary);
+    color: var(--brand-primary);
+  }
+
+  .ui-pagination button:disabled {
+    @apply cursor-not-allowed opacity-45;
+  }
+
+  @media (max-width: 760px) {
+    .ui-page-header {
+      @apply items-start;
+    }
+
+    .ui-pagination {
+      @apply items-start flex-col;
+    }
+  }
+}

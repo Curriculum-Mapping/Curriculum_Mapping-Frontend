@@ -1,0 +1,232 @@
+/* Typography normalization for legacy and feature-owned screens. */
+html {
+  font-size: 16px;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: var(--line-height-body);
+}
+
+button,
+input,
+select,
+textarea {
+  font-size: var(--text-body);
+}
+
+:focus-visible {
+  outline-color: var(--brand-focus-ring);
+}
+
+.brand-mark {
+  background: linear-gradient(135deg, var(--brand-primary), var(--brand-primary-strong));
+}
+
+.brand strong {
+  font-size: var(--text-body);
+}
+
+.brand small,
+.sidebar-footer small,
+.nav-item small {
+  font-size: var(--text-caption);
+}
+
+.nav-item {
+  font-size: var(--text-body);
+}
+
+.nav-item.active,
+.button.primary {
+  background: var(--brand-primary);
+}
+
+.button.primary:hover {
+  background: var(--brand-primary-hover);
+}
+
+.scope-card strong,
+.sidebar-footer strong {
+  font-size: var(--text-sm);
+}
+
+.scope-card p,
+.topbar > div,
+.period-chip {
+  font-size: var(--text-caption);
+}
+
+.page-heading h1 {
+  font-family: var(--font-heading);
+  font-size: var(--text-page-title);
+  line-height: var(--line-height-tight);
+}
+
+.page-heading p,
+.extractor-header p {
+  font-size: var(--text-body);
+}
+
+.eyebrow {
+  font-family: var(--font-code);
+  font-size: var(--text-caption);
+}
+
+.eyebrow.blue,
+.text-button,
+.back-link,
+.course-card footer a {
+  color: var(--brand-primary);
+}
+
+.button {
+  min-height: var(--control-height);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+}
+
+.text-button,
+.form-error {
+  font-size: var(--text-sm);
+}
+
+.panel,
+.course-card,
+.metric-card,
+.selection-row {
+  border-radius: var(--radius-panel);
+}
+
+.metric-card header > span,
+.metric-card > small,
+.pipeline-legend {
+  font-size: var(--text-caption);
+}
+
+.metric-card > strong {
+  font-family: var(--font-heading);
+  font-size: var(--text-metric);
+}
+
+.pipeline header {
+  font-size: var(--text-sm);
+}
+
+.filter-bar select,
+.form-grid input,
+.form-grid select,
+.form-grid textarea,
+.search-field input {
+  min-height: var(--control-height);
+  border-radius: var(--radius-control);
+  font-size: var(--text-body);
+}
+
+.code-badge,
+.status-badge,
+.course-period,
+.course-facts,
+.course-card footer {
+  font-size: var(--text-caption);
+}
+
+.code-badge {
+  color: var(--brand-primary-strong);
+  background: var(--brand-primary-soft);
+}
+
+.course-card h3 {
+  font-family: var(--font-heading);
+  font-size: var(--text-card-title);
+}
+
+.empty-state h1,
+.empty-state h2 {
+  font-size: var(--text-section-title);
+}
+
+.empty-state p {
+  font-size: var(--text-body);
+}
+
+.modal-header h2 {
+  font-size: var(--text-section-title);
+}
+
+.form-grid label,
+.selection-row label,
+.row-title {
+  font-size: var(--text-sm);
+}
+
+.form-grid label > small,
+.selection-row select,
+.back-link {
+  font-size: var(--text-caption);
+}
+
+.title-line h1 {
+  font-size: 1.5rem;
+}
+
+.course-hero > div > p,
+.tabs button,
+.metadata-card dl div,
+.section-title p,
+.document-row strong,
+.document-row small,
+.detail-content > p,
+.outcomes-list p {
+  font-size: var(--text-caption);
+}
+
+.metadata-card h2,
+.detail-content h2 {
+  font-size: var(--text-emphasis);
+}
+
+.signin-form > p,
+.signin-form label,
+.demo-accounts,
+.hero-content > p,
+.hero-steps small {
+  font-size: var(--text-body);
+}
+
+.signin-form h2 {
+  font-size: 2rem;
+}
+
+.extractor {
+  font-size: var(--text-body);
+}
+
+.extractor-field-label,
+.extractor-meta,
+.extractor-panel-heading p,
+.extractor-review-footer {
+  font-size: var(--text-caption);
+}
+
+.extractor button,
+.extractor input,
+.extractor textarea,
+.extractor select,
+.extractor p,
+.extractor li {
+  font-size: var(--text-sm);
+}
+
+.extractor-panel-heading h3,
+.extractor h3 {
+  font-size: var(--text-emphasis);
+}
+
+@media (max-width: 760px) {
+  :root {
+    --text-page-title: 1.625rem;
+    --text-metric: 1.625rem;
+  }
+}

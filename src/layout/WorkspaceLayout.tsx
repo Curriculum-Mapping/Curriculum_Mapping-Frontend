@@ -1,10 +1,11 @@
-import { Activity, CalendarDays, FolderKanban, LayoutGrid, LogOut, Menu, ScanText, UserCog, Workflow, X } from 'lucide-react'
+import { Activity, CalendarDays, FolderKanban, LayoutGrid, LogOut, Menu, ScanText, UserCog, UsersRound, Workflow, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useApp } from '../context/AppContext'
 
 const items = [
   { to: '/course-overview', label: 'Courses Overview', icon: LayoutGrid, coordinator: true },
+  { to: '/lecturers', label: 'Lecturers', icon: UsersRound, coordinator: true },
   { to: '/course-workspace', label: 'Course Workspace', icon: FolderKanban },
   { to: '/extractor', label: 'Extractor', icon: ScanText },
   { label: 'Mapper', icon: Workflow, disabled: true },

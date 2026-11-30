@@ -9,7 +9,7 @@ export interface Profile {
   role: Role
   program: { id: string; code: string; name: string }
   theme: Theme
-  hasCompletedOnboarding: boolean
+  hasCompletedOnboarding: boolean | null
   courseIds: string[]
 }
 
@@ -36,6 +36,17 @@ export interface Draft {
   syllabusVersion: number
 }
 
+export interface LecturerOption {
+  id: string
+  displayName: string
+  email: string
+}
+
+export interface CourseLecturer extends LecturerOption {
+  confirmationStatus: 'CONFIRMED' | 'NOT_CONFIRMED'
+  confirmedAt?: string
+}
+
 export interface Course {
   id: string
   code: string
@@ -47,9 +58,13 @@ export interface Course {
   status: CourseStatus
   syllabus?: Syllabus
   confirmedOutcomes: string[]
+  confirmedCloCount?: number
   draft?: Draft
   confirmedBy?: string
   confirmedAt?: string
+  approvedLecturerIds?: string[]
+  updatedAt?: string
+  lecturers?: CourseLecturer[]
 }
 
 export type ActivityType = 'COURSE_CREATED' | 'COURSE_UPDATED' | 'SYLLABUS_UPLOADED' | 'RESCANNED' | 'DRAFT_SAVED' | 'CLO_CONFIRMED' | 'EXPORTED'

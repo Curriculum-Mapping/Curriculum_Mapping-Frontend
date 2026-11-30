@@ -2,6 +2,7 @@ import type { Course, CourseStatus, Profile } from '../types/domain'
 
 export const statusLabels: Record<CourseStatus, string> = { NO_SYLLABUS: 'No Syllabus', SYLLABUS_READY: 'Syllabus Ready', AWAITING_REVIEW: 'Awaiting Review', CONFIRMED: 'Confirmed' }
 export const periodLabel = (course: Course) => `${course.period.academicYear} · Year ${course.period.studyYear} · Term ${course.period.term}`
+export const confirmedCloCount = (course: Course) => course.confirmedCloCount ?? course.confirmedOutcomes.length
 
 export interface Filters { query: string; academicYear: string; studyYear: string; term: string; status: string }
 export const emptyFilters: Filters = { query: '', academicYear: '', studyYear: '', term: '', status: '' }

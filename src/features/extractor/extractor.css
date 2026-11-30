@@ -1,10 +1,10 @@
 .extractor {
   --subtle: #f8fafc;
-  --soft: #eff6ff;
-  --accent: #1d4ed8;
-  --accent-line: #bfdbfe;
-  --accent-solid: #2563eb;
-  --focus-fill: #dbeafe;
+  --soft: var(--brand-primary-subtle);
+  --accent: var(--brand-primary-hover);
+  --accent-line: var(--brand-primary-border);
+  --accent-solid: var(--brand-primary);
+  --focus-fill: var(--brand-primary-soft);
   --frame: #e8edf5;
   --header-glow: #eef5ff;
   --preview-inset: 18px;
@@ -22,10 +22,10 @@
 
 .app-shell[data-theme='dark'] .extractor {
   --subtle: #101c30;
-  --soft: #122b50;
+  --soft: var(--brand-primary-subtle);
   --accent: #93c5fd;
-  --accent-line: #284876;
-  --accent-solid: #2563eb;
+  --accent-line: var(--brand-primary-border);
+  --accent-solid: var(--brand-primary);
   --focus-fill: #1b3b66;
   --frame: #091323;
   --header-glow: #132646;
@@ -457,4 +457,43 @@ button.extractor-page-link:hover, .extractor-page-link[aria-pressed='true'] { co
   .extractor-review-body { padding: 10px; }
   .extractor-review-footer { padding: 10px; }
   .extractor-save-actions { width: 100%; margin-inline-start: 0; }
+}
+
+/* Keep feature typography aligned with the global configurable type scale. */
+.extractor {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: var(--line-height-body);
+}
+
+.extractor-header p,
+.extractor-drop p,
+.extractor-empty p,
+.extractor-confirmed-body li p {
+  font-size: var(--text-body);
+}
+
+.extractor button,
+.extractor input,
+.extractor textarea,
+.extractor select,
+.extractor-notice,
+.extractor-loading,
+.extractor-comparison,
+.extractor-dialog p,
+.extractor-confirmed-actions p {
+  font-size: var(--text-sm);
+}
+
+.extractor-field-label,
+.extractor-meta,
+.extractor-panel-heading p,
+.extractor-review-footer,
+.extractor-confirmed-body li strong {
+  font-size: var(--text-caption);
+}
+
+.extractor-panel-heading h3,
+.extractor-comparison h3 {
+  font-size: var(--text-emphasis);
 }

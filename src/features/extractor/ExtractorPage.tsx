@@ -1,12 +1,12 @@
 import { FileText, ScanText } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { confirmedExport, extractorPath, failureMessage, getCourses, workspacePath } from '../features/extractor/api'
-import type { CourseOffering } from '../features/extractor/api'
-import { ConfirmDialog, CoursePicker, Notice } from '../features/extractor/controls'
-import ExtractorReview from '../features/extractor/ExtractorReview'
-import { ReviewPanel, SyllabusPanel } from '../features/extractor/ReviewPanels'
-import { useWorkspace } from '../features/extractor/useWorkspace'
+import { confirmedExport, extractorPath, failureMessage, getCourses, workspacePath } from './api'
+import type { CourseOffering } from './api'
+import { ConfirmDialog, CoursePicker, Notice } from './controls'
+import ExtractorReview from './ExtractorReview'
+import { ReviewPanel, SyllabusPanel } from './ReviewPanels'
+import { useWorkspace } from './useWorkspace'
 import './extractor.css'
 
 type Directory = { courses: CourseOffering[] } | { error: string }
