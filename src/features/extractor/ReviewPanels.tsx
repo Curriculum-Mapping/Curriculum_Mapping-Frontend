@@ -1,35 +1,41 @@
-import {
-  ArrowDown, ArrowUp, Check, CloudUpload, Download, ExternalLink, FileText, ListChecks,
-  Plus, RefreshCw, Save, Trash2,
-} from 'lucide-react'
-import { useState } from 'react'
-import type { DragEvent, ReactNode } from 'react'
-import { syllabusFile } from './api'
-import type { CloItem, CourseOffering, ExtractionResult, Syllabus } from './api'
+import { ArrowDown, ArrowUp, Check, CloudUpload, Download, FileText, ListChecks, Plus, Save, Trash2 } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { api } from '../../services/api'
+import { useWorkspaceData } from '../../services/useWorkspaceData'
+import type { CloItem, Syllabus } from '../../types/domain'
+import { downloadFile } from '../../utils/downloads'
 import PdfPreview from './PdfPreview'
 
-export interface EditableClo extends CloItem {
-  id: number
-}
-
-export function SyllabusPanel({ syllabus, page, busy, onPage, onExpired, onBrowse, onDrop }: {
-  syllabus?: Syllabus | null
-  page: number | null
+export function SyllabusPanel({ syllabus, busy, page, onPage, onBrowse, onDrop }: {
+  syllabus?: Syllabus
   busy: boolean
+  page: number
   onPage: (page: number) => void
-  onExpired: () => void
-  onBrowse?: () => void
-  onDrop?: (files: FileList) => void
+  onBrowse: () => void
+  onDrop: (files: FileList) => void
 }) {
   const [dragging, setDragging] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState('')
+  const id = syllabus?.id
   const ready = syllabus?.preparationStatus === 'READY'
-  const url = syllabus && ready ? syllabusFile(syllabus.id) : null
-  const preview = url && page ? `${url}#page=${page}` : url
+  const loadPreview = useCallback(() => id && ready ? api.syllabusFile(id, 'preview') : Promise.resolve(null), [id, ready])
+  const preview = useWorkspaceData(loadPreview, false)
+  const opening = ready && preview.data === undefined && !preview.error
 
-  function drop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    setDragging(false)
-    if (!busy && event.dataTransfer.files.length) onDrop?.(event.dataTransfer.files)
+  async function downloadOriginal() {
+    if (!syllabus) return
+    setDownloading(true)
+    setDownloadError('')
+    try {
+      const file = await api.syllabusFile(syllabus.id, 'original')
+      if (file) downloadFile(file, syllabus.fileName)
+      else setDownloadError('The original file is unavailable in this tab.')
+    } catch (failure) {
+      setDownloadError(failure instanceof Error ? failure.message : 'Could not download the original.')
+    } finally {
+      setDownloading(false)
+    }
   }
 
   return (
@@ -38,178 +44,109 @@ export function SyllabusPanel({ syllabus, page, busy, onPage, onExpired, onBrows
         <span className="extractor-panel-icon"><FileText size={18} aria-hidden="true" /></span>
         <div className="extractor-panel-heading">
           <h3 id="syllabus-heading">Syllabus preview</h3>
-          {syllabus && <p title={syllabus.originalFilename}>{syllabus.originalFilename} <span>· v{syllabus.versionNumber}</span></p>}
+          {syllabus && <p>Compare outcomes with the source document</p>}
         </div>
-        {syllabus && (
-          <div className="extractor-preview-actions">
-            {preview && <a className="extractor-icon-button" href={preview} target="_blank" rel="noreferrer"
-              aria-label="Open preview in a new tab" title="Open preview in a new tab"><ExternalLink size={16} /></a>}
-            <a className="extractor-icon-button" href={syllabusFile(syllabus.id, 'original')}
-              aria-label="Download original syllabus" title="Download original syllabus"><Download size={17} /></a>
-          </div>
-        )}
+        {syllabus && <button type="button" className="extractor-icon-button" aria-label="Download original syllabus"
+          disabled={downloading} title="Download original syllabus" onClick={() => void downloadOriginal()}><Download size={17} aria-hidden="true" /></button>}
       </div>
-
-      {url ? (
-        <PdfPreview key={url} url={url} requestedPage={page} onPage={onPage} onExpired={onExpired} />
-      ) : syllabus ? (
-        <div className="extractor-panel-empty">
-          <span className="extractor-empty-icon"><FileText size={25} aria-hidden="true" /></span>
-          <strong>{syllabus.preparationStatus === 'FAILED' ? 'Preview unavailable' : 'Preparing the PDF preview'}</strong>
-          <p>{syllabus.preparationStatus === 'FAILED'
-            ? 'Download the original syllabus or choose Rescan to retry.'
-            : 'The preview appears here when document preparation is complete.'}</p>
-        </div>
-      ) : onBrowse ? (
+      {downloadError && <p className="extractor-download-error" role="alert">{downloadError}</p>}
+      {syllabus ? (
+        preview.data ? <PdfPreview key={syllabus.id} file={preview.data} requestedPage={page} onPage={onPage} /> : (
+          <div className="extractor-panel-empty">
+            <span className="extractor-empty-icon"><FileText size={25} aria-hidden="true" /></span>
+            <strong>{syllabus.preparationStatus === 'PENDING' ? 'Preparing PDF preview' : opening ? 'Opening PDF preview…' : 'Preview unavailable'}</strong>
+            {!opening && <p>{preview.error ?? (syllabus.preparationStatus === 'PENDING' ? 'The preview appears after document preparation.' :
+              'Try downloading the original or upload a new PDF.')}</p>}
+            {preview.error && <button type="button" className="extractor-button" onClick={preview.retry}>Retry preview</button>}
+          </div>
+        )
+      ) : (
         <div className="extractor-drop-wrap">
-          <div className={`extractor-drop${dragging ? ' is-dragging' : ''}`}
-            onDragOver={(event) => {
-              event.preventDefault()
-              event.dataTransfer.dropEffect = busy ? 'none' : 'copy'
-              if (!busy) setDragging(true)
-            }}
-            onDragLeave={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
-            }}
-            onDrop={drop}
-          >
+          <div className={`extractor-drop${dragging ? ' is-dragging' : ''}`} onDragOver={(event) => {
+            event.preventDefault()
+            event.dataTransfer.dropEffect = busy ? 'none' : 'copy'
+            if (!busy) setDragging(true)
+          }} onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
+          }} onDrop={(event) => {
+            event.preventDefault()
+            setDragging(false)
+            if (!busy) onDrop(event.dataTransfer.files)
+          }}>
             <span className="extractor-empty-icon"><CloudUpload size={26} aria-hidden="true" /></span>
             <strong>Drop a syllabus here</strong>
-            <p>Upload one PDF or DOCX file.</p>
+            <p>Choose one PDF or DOCX file.</p>
             <button className="extractor-button extractor-button--primary" type="button" disabled={busy} onClick={onBrowse}>
               <CloudUpload size={16} aria-hidden="true" /> Browse files
             </button>
           </div>
-        </div>
-      ) : (
-        <div className="extractor-panel-empty">
-          <span className="extractor-empty-icon"><FileText size={25} aria-hidden="true" /></span>
-          <strong>No syllabus selected</strong>
-          <p>Choose a course offering to open its syllabus or upload a new one.</p>
         </div>
       )}
     </section>
   )
 }
 
-export function CourseSuggestions({ result, course, coordinator, busy, onApply }: {
-  result?: ExtractionResult
-  course: CourseOffering
-  coordinator: boolean
-  busy: boolean
-  onApply: (fields: { title?: string; description?: string }) => void
-}) {
-  const title = result?.suggestedCourseTitle
-  const description = result?.suggestedCourseDescription
-  const differentTitle = !!title && title.trim() !== course.title.trim()
-  const differentDescription = !!description && description.trim() !== course.description?.trim()
-
-  if (!title && !description) return null
-  return (
-    <details className="extractor-metadata">
-      <summary>
-        <strong>Course details from syllabus</strong>
-        {differentTitle || differentDescription ? <span>Differences found</span> : <span>Matches saved details</span>}
-      </summary>
-      <div className="extractor-metadata-body">
-        <dl>
-          {title && <><dt>Syllabus title</dt><dd>{title}</dd>
-            {differentTitle && <><dt>Saved title</dt><dd>{course.title}</dd></>}</>}
-          {description && <><dt>Syllabus description</dt><dd>{description}</dd>
-            {differentDescription && <><dt>Saved description</dt><dd>{course.description || 'No saved description'}</dd></>}</>}
-        </dl>
-        {coordinator && (differentTitle || differentDescription) && (
-          <button className="extractor-button extractor-button--small" type="button" disabled={busy}
-            onClick={() => onApply({
-              ...(differentTitle && { title }),
-              ...(differentDescription && { description }),
-            })}>Apply syllabus details</button>
-        )}
-      </div>
-    </details>
-  )
+interface EditableClo extends CloItem {
+  id: number
 }
 
-export function ReviewPanel({ items = [], enabled = false, busy = false, hasDraft = false, pending = false,
-  savedRevision, activePage, children, onAdd, onEdit, onMove, onRemove, onPage, onDiscard, onRescan, onSave, onConfirm }: {
-  items?: EditableClo[]
-  enabled?: boolean
-  busy?: boolean
-  hasDraft?: boolean
-  pending?: boolean
-  savedRevision?: number
-  activePage?: number | null
-  children?: ReactNode
-  onAdd?: () => void
-  onEdit?: (id: number, statement: string) => void
-  onMove?: (index: number, direction: -1 | 1) => void
-  onRemove?: (index: number) => void
+export function ReviewPanel({ items, busy, conflict, dirty, hasDraft, onAdd, onEdit, onMove, onRemove, onPage, onDiscard, onSave, onConfirm }: {
+  items: EditableClo[]
+  busy: boolean
+  conflict: boolean
+  dirty: boolean
+  hasDraft: boolean
+  onAdd: () => void
+  onEdit: (id: number, statement: string) => void
+  onMove: (index: number, direction: -1 | 1) => void
+  onRemove: (index: number) => void
   onPage?: (page: number) => void
-  onDiscard?: () => void
-  onRescan?: () => void
-  onSave?: () => void
-  onConfirm?: () => void
+  onDiscard: () => void
+  onSave: () => void
+  onConfirm: () => void
 }) {
-  const disabled = !enabled || busy
-  const filled = items.filter(({ statement }) => statement.trim()).length
-
   return (
     <section className="extractor-panel extractor-review-panel" aria-labelledby="review-heading">
       <div className="extractor-panel-header">
         <span className="extractor-panel-icon"><ListChecks size={19} aria-hidden="true" /></span>
         <div className="extractor-panel-heading">
           <h3 id="review-heading">Learning outcomes</h3>
-          <p>{items.length} {items.length === 1 ? 'outcome' : 'outcomes'}{hasDraft && ` · Draft revision ${savedRevision}`}</p>
+          <p>{items.length} {items.length === 1 ? 'outcome' : 'outcomes'}{dirty ? ' · Unsaved changes' : hasDraft ? ' · Draft saved' : ''}</p>
         </div>
         <button className="extractor-button extractor-button--soft extractor-button--small" type="button"
-          disabled={disabled || items.length >= 200} onClick={onAdd}><Plus size={16} aria-hidden="true" /> Add outcome</button>
+          disabled={busy || items.length >= 200} onClick={onAdd}><Plus size={16} aria-hidden="true" /> Add outcome</button>
       </div>
-
-      <div className="extractor-review-body" aria-busy={pending}>
-        {children}
-        {items.length ? (
-          <ol className="extractor-clo-list">
-            {items.map((item, index) => (
-              <li className="extractor-clo" key={item.id}>
-                <div className="extractor-clo-header">
-                  <label htmlFor={`extractor-clo-${item.id}`} className="extractor-clo-label">{item.label || `Outcome ${index + 1}`}</label>
-                  {item.sourcePage && (
-                    onPage ? <button type="button" className="extractor-page-link" aria-pressed={activePage === item.sourcePage}
-                      onClick={() => onPage(item.sourcePage!)}>Page {item.sourcePage}</button>
-                      : <span className="extractor-page-link">Page {item.sourcePage}</span>
-                  )}
-                  <span className="extractor-clo-actions">
-                    <button className="extractor-icon-button" type="button" disabled={disabled || index === 0}
-                      onClick={() => onMove?.(index, -1)} aria-label={`Move outcome ${index + 1} up`} title="Move up"><ArrowUp size={15} /></button>
-                    <button className="extractor-icon-button" type="button" disabled={disabled || index === items.length - 1}
-                      onClick={() => onMove?.(index, 1)} aria-label={`Move outcome ${index + 1} down`} title="Move down"><ArrowDown size={15} /></button>
-                    <button className="extractor-icon-button extractor-icon-button--danger" type="button" disabled={disabled}
-                      onClick={() => onRemove?.(index)} aria-label={`Remove outcome ${index + 1}`} title="Remove outcome"><Trash2 size={15} /></button>
-                  </span>
-                </div>
-                <textarea id={`extractor-clo-${item.id}`} rows={2} value={item.statement} placeholder="Enter a learning outcome…"
-                  maxLength={4000} readOnly={disabled} onChange={(event) => onEdit?.(item.id, event.target.value)} />
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <div className="extractor-panel-empty extractor-review-empty">
-            <span className="extractor-empty-icon"><ListChecks size={25} aria-hidden="true" /></span>
-            <strong>{pending ? 'Waiting for the scan' : enabled ? 'No outcomes to review' : 'Nothing to review yet'}</strong>
-            <p>{pending ? 'Extracted outcomes will appear here.'
-              : enabled ? 'Use Add outcome to enter a statement from the syllabus.'
-                : 'Upload a syllabus to extract its learning outcomes.'}</p>
-          </div>
-        )}
+      <div className="extractor-review-body" aria-busy={busy}>
+        {items.length ? <ol className="extractor-clo-list">{items.map((item, index) => (
+          <li className="extractor-clo" key={item.id}>
+            <div className="extractor-clo-header">
+              <label htmlFor={`extractor-clo-${item.id}`} className="extractor-clo-label">{item.label || `CLO ${index + 1}`}</label>
+              {item.sourcePage !== null && (onPage ? <button type="button" className="extractor-button extractor-button--quiet extractor-button--small"
+                onClick={() => onPage(item.sourcePage!)}>Page {item.sourcePage}</button> : <small>Page {item.sourcePage}</small>)}
+              <span className="extractor-clo-actions">
+                <button className="extractor-icon-button" type="button" disabled={busy || index === 0}
+                  onClick={() => onMove(index, -1)} aria-label={`Move outcome ${index + 1} up`} title="Move up"><ArrowUp size={15} /></button>
+                <button className="extractor-icon-button" type="button" disabled={busy || index === items.length - 1}
+                  onClick={() => onMove(index, 1)} aria-label={`Move outcome ${index + 1} down`} title="Move down"><ArrowDown size={15} /></button>
+                <button className="extractor-icon-button extractor-icon-button--danger" type="button" disabled={busy}
+                  onClick={() => onRemove(index)} aria-label={`Remove outcome ${index + 1}`} title="Remove outcome"><Trash2 size={15} /></button>
+              </span>
+            </div>
+            <textarea id={`extractor-clo-${item.id}`} rows={2} value={item.statement} placeholder="Enter a learning outcome…"
+              maxLength={4000} readOnly={busy} onChange={(event) => onEdit(item.id, event.target.value)} />
+          </li>
+        ))}</ol> : <div className="extractor-panel-empty extractor-review-empty">
+          <span className="extractor-empty-icon"><ListChecks size={25} aria-hidden="true" /></span>
+          <strong>No outcomes to review</strong>
+          <p>Run extraction or add a statement from the syllabus.</p>
+        </div>}
       </div>
-
       <div className="extractor-review-footer">
-        <button type="button" className="extractor-button extractor-button--quiet" disabled={disabled} onClick={onDiscard}>Discard changes</button>
-        <button type="button" className="extractor-button" disabled={disabled} onClick={onRescan}><RefreshCw size={15} aria-hidden="true" /> Rescan</button>
+        {dirty && <button type="button" className="extractor-button extractor-button--quiet" disabled={busy} onClick={onDiscard}>Discard changes</button>}
         <div className="extractor-save-actions">
-          <button type="button" className="extractor-button" disabled={disabled} onClick={onSave}><Save size={15} aria-hidden="true" /> Save draft</button>
-          <button type="button" className="extractor-button extractor-button--confirm" disabled={disabled || filled === 0}
-            onClick={onConfirm}><Check size={16} aria-hidden="true" /> Confirm &amp; Save</button>
+          <button type="button" className="extractor-button" disabled={busy || conflict || (hasDraft && !dirty)} onClick={onSave}><Save size={15} aria-hidden="true" /> Save draft</button>
+          <button type="button" className="extractor-button extractor-button--confirm" disabled={busy || conflict || !items.some(({ statement }) => statement.trim())}
+            onClick={onConfirm}><Check size={16} aria-hidden="true" /> Confirm outcomes</button>
         </div>
       </div>
     </section>

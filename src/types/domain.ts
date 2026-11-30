@@ -15,6 +15,7 @@ export interface Profile {
 
 export interface AcademicPeriod {
   id: string
+  academicYearId: string
   academicYear: string
   studyYear: number
   term: number
@@ -27,6 +28,13 @@ export interface Syllabus {
   uploadedBy: string
   uploadedAt: string
   type: 'PDF' | 'DOCX'
+  preparationStatus?: 'PENDING' | 'READY' | 'FAILED'
+}
+
+export interface CloItem {
+  label: string | null
+  statement: string
+  sourcePage: number | null
 }
 
 export interface Draft {
@@ -34,17 +42,46 @@ export interface Draft {
   revision: number
   savedAt: string
   syllabusVersion: number
+  items?: CloItem[]
+  sourceExtractionId?: string | null
 }
 
-export interface LecturerOption {
+export interface ReviewInput {
+  expectedRevision: number
+  items: CloItem[]
+  sourceExtractionId: string | null
+}
+
+export interface ConfirmedSet {
   id: string
-  displayName: string
-  email: string
+  syllabusId: string
+  versionNumber: number
+  items: CloItem[]
+  sourceExtractionId: string | null
+  confirmedAt: string
 }
 
-export interface CourseLecturer extends LecturerOption {
-  confirmationStatus: 'CONFIRMED' | 'NOT_CONFIRMED'
-  confirmedAt?: string
+export interface ExtractionRun {
+  id: string
+  syllabusId: string
+  status: 'QUEUED' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED'
+  createdAt: string
+  preparationStatus?: Syllabus['preparationStatus']
+  result?: {
+    clos: CloItem[]
+    warnings: string[]
+    suggestedCourseTitle: string | null
+    suggestedCourseDescription: string | null
+  }
+  failure?: { code: string; message: string }
+}
+
+export interface SyllabusHistory {
+  syllabus: Syllabus
+  reviewRevision: number
+  draft?: Draft
+  confirmedSets: ConfirmedSet[]
+  extractionRuns: ExtractionRun[]
 }
 
 export interface Course {
@@ -53,25 +90,33 @@ export interface Course {
   title: string
   credits: number
   studyHours: number
-  description: string
+  description: string | null
   period: AcademicPeriod
   status: CourseStatus
   syllabus?: Syllabus
   confirmedOutcomes: string[]
   confirmedCloCount?: number
   draft?: Draft
+  reviewRevision?: number
+  latestConfirmedSet?: ConfirmedSet
+  latestExtraction?: ExtractionRun
+  history?: SyllabusHistory[]
   confirmedBy?: string
   confirmedAt?: string
-  approvedLecturerIds?: string[]
   updatedAt?: string
-  lecturers?: CourseLecturer[]
 }
 
-export type ActivityType = 'COURSE_CREATED' | 'COURSE_UPDATED' | 'SYLLABUS_UPLOADED' | 'RESCANNED' | 'DRAFT_SAVED' | 'CLO_CONFIRMED' | 'EXPORTED'
+export type CourseSummary = Pick<Course, 'id' | 'code' | 'title' | 'credits' | 'studyHours' | 'description' | 'period' | 'status' | 'updatedAt'> & {
+  confirmedCloCount: number
+}
+
+export type ActivityType = 'COURSE_CREATED' | 'COURSE_UPDATED' | 'SYLLABUS_UPLOADED' | 'EXTRACTION_COMPLETED' | 'RESCAN_COMPLETED' | 'DRAFT_SAVED' | 'CLOS_CONFIRMED' | 'CLOS_EXPORTED'
 
 export interface ActivityRecord {
   id: string
   actor: string
+  actorEmail?: string
+  targetId?: string
   type: ActivityType
   action: string
   courseId: string
@@ -82,13 +127,14 @@ export interface ActivityRecord {
   occurredAt: string
 }
 
-export interface CourseInput {
+export interface CourseMetadata {
   code: string
   title: string
   credits: number
   studyHours: number
-  description: string
-  academicYear: string
-  studyYear: number
-  term: number
+  description: string | null
+}
+
+export interface CourseInput extends CourseMetadata {
+  academicPeriodId: string
 }

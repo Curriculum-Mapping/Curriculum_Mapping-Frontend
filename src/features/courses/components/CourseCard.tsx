@@ -1,11 +1,11 @@
 import { BookOpenText, Clock3, ListChecks } from 'lucide-react'
 import { Link } from 'react-router'
-import type { Course } from '../../../types/domain'
-import { confirmedCloCount, periodLabel } from '../../../utils/courses'
+import type { CourseSummary } from '../../../types/domain'
+import { periodLabel } from '../../../utils/courses'
 import '../courses.css'
 import CourseStatusBadge from './CourseStatusBadge'
 
-export default function CourseCard({ course }: { course: Course }) {
+export default function CourseCard({ course }: { course: CourseSummary }) {
   return (
     <article className="workspace-course-card" data-status={course.status}>
       <header>
@@ -19,10 +19,10 @@ export default function CourseCard({ course }: { course: Course }) {
       <dl className="course-fact-grid">
         <div><dt><BookOpenText />Credits</dt><dd>{course.credits}</dd></div>
         <div><dt><Clock3 />Study hours</dt><dd>{course.studyHours}</dd></div>
-        <div><dt><ListChecks />Confirmed CLOs</dt><dd>{confirmedCloCount(course)}</dd></div>
+        <div><dt><ListChecks />Confirmed CLOs</dt><dd>{course.confirmedCloCount}</dd></div>
       </dl>
       <footer>
-        <span>{course.syllabus ? `Syllabus version ${course.syllabus.version}` : 'No syllabus uploaded'}</span>
+        <span>{course.status === 'NO_SYLLABUS' ? 'No syllabus uploaded' : 'Syllabus available'}</span>
         <Link to={`/course-workspace/${course.id}`} aria-label={`Open ${course.code} workspace`}>Open workspace</Link>
       </footer>
     </article>

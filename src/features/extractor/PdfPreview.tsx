@@ -7,12 +7,7 @@ type DocumentState = { document: PDFDocumentProxy } | { error: string }
 const FIT = 100
 const MAX_ZOOM = 200
 
-export default function PdfPreview({ url, requestedPage, onPage, onExpired }: {
-  url: string
-  requestedPage: number | null
-  onPage: (page: number) => void
-  onExpired: () => void
-}) {
+export default function PdfPreview({ file, requestedPage, onPage }: { file: Blob; requestedPage: number; onPage: (page: number) => void }) {
   const scrollArea = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [state, setState] = useState<DocumentState | null>(null)
@@ -21,31 +16,21 @@ export default function PdfPreview({ url, requestedPage, onPage, onExpired }: {
   const [zoom, setZoom] = useState(FIT)
   const [pageError, setPageError] = useState(false)
   const pdf = state && 'document' in state ? state.document : null
-  const page = Math.max(1, Math.min(requestedPage ?? 1, pdf?.numPages ?? 1))
+  const page = Math.max(1, Math.min(requestedPage, pdf?.numPages ?? 1))
 
   useEffect(() => {
     const controller = new AbortController()
     let task: PDFDocumentLoadingTask | undefined
     async function load() {
       try {
-        const response = await fetch(url, { credentials: 'same-origin', signal: controller.signal })
-        if (response.status === 401) {
-          if (!controller.signal.aborted) onExpired()
-          return
-        }
-        if (!response.ok) {
-          throw new Error(response.status === 404 ? 'The preview file is unavailable.' : 'Unable to open this preview.')
-        }
-
-        const [bytes, pdfjs] = await Promise.all([response.arrayBuffer(), import('pdfjs-dist')])
+        const [bytes, pdfjs] = await Promise.all([file.arrayBuffer(), import('pdfjs-dist')])
         if (controller.signal.aborted) return
         pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
         task = pdfjs.getDocument({ data: bytes, enableXfa: false })
         const document = await task.promise
         if (!controller.signal.aborted) setState({ document })
-      } catch (error) {
-        if (!controller.signal.aborted) setState({ error: error instanceof Error && error.message === 'The preview file is unavailable.'
-          ? error.message : 'The syllabus preview could not be displayed.' })
+      } catch {
+        if (!controller.signal.aborted) setState({ error: 'The syllabus preview could not be displayed.' })
       }
     }
 
@@ -54,7 +39,7 @@ export default function PdfPreview({ url, requestedPage, onPage, onExpired }: {
       controller.abort()
       void task?.destroy().catch(() => undefined)
     }
-  }, [url, onExpired, loadAttempt])
+  }, [file, loadAttempt])
 
   useEffect(() => {
     const element = scrollArea.current
@@ -107,7 +92,7 @@ export default function PdfPreview({ url, requestedPage, onPage, onExpired }: {
       <div className="extractor-panel-empty extractor-preview-message" role="alert">
         <span className="extractor-empty-icon"><FileWarning size={23} aria-hidden="true" /></span>
         <strong>{state.error}</strong>
-        <p>Open the PDF in a new tab or download the original from the panel header.</p>
+        <p>You can download the original from the panel header.</p>
         <button type="button" className="extractor-button" onClick={() => {
           setState(null)
           setLoadAttempt((attempt) => attempt + 1)
@@ -140,7 +125,7 @@ export default function PdfPreview({ url, requestedPage, onPage, onExpired }: {
         <div className="extractor-pdf-scroll" ref={scrollArea} role="region" aria-label="Syllabus PDF preview" tabIndex={0}>
           <div className="extractor-pdf-sheet">
             <canvas ref={canvas} hidden={pageError} role="img" aria-label={`Syllabus PDF, page ${page} of ${pdf.numPages}`} />
-            {pageError && <p role="alert">This page could not be displayed. Open the PDF in a new tab to review it.</p>}
+          {pageError && <p role="alert">This page could not be displayed. You can download the original from the panel header.</p>}
           </div>
         </div>
       ) : (

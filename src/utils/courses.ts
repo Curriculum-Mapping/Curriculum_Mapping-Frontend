@@ -1,17 +1,34 @@
-import type { Course, CourseStatus, Profile } from '../types/domain'
+import type { Course, CourseStatus, CourseSummary } from '../types/domain'
+import type { CourseOverview, CourseQuery } from '../services/workspaceService'
 
 export const statusLabels: Record<CourseStatus, string> = { NO_SYLLABUS: 'No Syllabus', SYLLABUS_READY: 'Syllabus Ready', AWAITING_REVIEW: 'Awaiting Review', CONFIRMED: 'Confirmed' }
-export const periodLabel = (course: Course) => `${course.period.academicYear} · Year ${course.period.studyYear} · Term ${course.period.term}`
-export const confirmedCloCount = (course: Course) => course.confirmedCloCount ?? course.confirmedOutcomes.length
+export const periodLabel = ({ period }: Pick<Course, 'period'>) => `${period.academicYear} · Year ${period.studyYear} · Term ${period.term}`
 
-export interface Filters { query: string; academicYear: string; studyYear: string; term: string; status: string }
-export const emptyFilters: Filters = { query: '', academicYear: '', studyYear: '', term: '', status: '' }
+export interface Filters { query: string; academicYearId: string; studyYear: string; term: string; status: CourseStatus | '' }
+export const emptyFilters: Filters = { query: '', academicYearId: '', studyYear: '', term: '', status: '' }
 
-export function filterCourses<T extends { code: string; title: string; period: { academicYear: string; studyYear: number; term: number }; status: string }>(courses: T[], filters: Filters) {
-  const query = filters.query.toLowerCase().trim()
-  return courses.filter((course) => (!query || `${course.code} ${course.title}`.toLowerCase().includes(query)) && (!filters.academicYear || course.period.academicYear === filters.academicYear) && (!filters.studyYear || course.period.studyYear === Number(filters.studyYear)) && (!filters.term || course.period.term === Number(filters.term)) && (!filters.status || course.status === filters.status))
+export function courseQuery(filters: Filters): CourseQuery {
+  return {
+    q: filters.query.trim() || undefined,
+    academicYearId: filters.academicYearId || undefined,
+    studyYear: Number(filters.studyYear) || undefined,
+    term: Number(filters.term) || undefined,
+    status: filters.status || undefined,
+  }
 }
 
-export function accessibleCourses(profile: Profile, courses: Course[]) {
-  return profile.role === 'PROGRAM_COORDINATOR' ? courses : courses.filter((course) => profile.courseIds.includes(course.id))
+export function summarizeCourses(courses: CourseSummary[]): CourseOverview {
+  const byStatus = { NO_SYLLABUS: 0, SYLLABUS_READY: 0, AWAITING_REVIEW: 0, CONFIRMED: 0 }
+  let confirmedCloCount = 0
+  for (const course of courses) {
+    byStatus[course.status]++
+    confirmedCloCount += course.confirmedCloCount
+  }
+  return {
+    totalCourses: courses.length,
+    withSyllabus: courses.length - byStatus.NO_SYLLABUS,
+    withConfirmedClos: byStatus.CONFIRMED,
+    confirmedCloCount,
+    byStatus,
+  }
 }

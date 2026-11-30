@@ -1,10 +1,10 @@
 import { GraduationCap } from 'lucide-react'
-import type { Course } from '../../../types/domain'
+import type { CourseSummary } from '../../../types/domain'
 import '../courses.css'
 import CourseCard from './CourseCard'
 
-export default function CourseYearGroups({ courses }: { courses: Course[] }) {
-  const grouped = courses.reduce<Map<number, Course[]>>((result, course) => {
+export default function CourseYearGroups({ courses }: { courses: CourseSummary[] }) {
+  const grouped = courses.reduce<Map<number, CourseSummary[]>>((result, course) => {
     const items = result.get(course.period.studyYear) ?? []
     result.set(course.period.studyYear, [...items, course])
     return result

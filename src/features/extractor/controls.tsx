@@ -1,12 +1,12 @@
 import { Check, ChevronDown, CircleAlert, LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { periodLabel } from './api'
-import type { CourseOffering } from './api'
+import type { CourseOption } from '../../services/workspaceService'
+import { periodLabel } from '../../utils/courses'
 
 export function CoursePicker({ courses, selected, onSelect, disabled }: {
-  courses: CourseOffering[]
-  selected?: CourseOffering
+  courses: CourseOption[]
+  selected?: CourseOption
   onSelect: (id: string) => void
   disabled: boolean
 }) {

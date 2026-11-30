@@ -1,5 +1,7 @@
 # Curriculum Mapping System
 
+The frontend runs independently with demo accounts and local browser data. The extractor loads sample learning outcomes and previews PDFs selected in the current tab.
+
 ## 1. Project Description
 
 The Curriculum Mapping System is a web-based platform designed to help educational institutions manage, review, and align their academic curricula. It provides a centralised environment where lecturers and program coordinators can organise course information and extract learning outcomes from course syllabi, establishing a foundation for future mapping between Course Learning Outcomes (CLOs) and Program Learning Outcomes (PLOs).

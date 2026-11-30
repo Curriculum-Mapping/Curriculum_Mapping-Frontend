@@ -1,168 +1,147 @@
-import { Upload } from 'lucide-react'
+import { FileText, RefreshCw, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { ApiError } from '../auth/api'
-import {
-  extractorPath, failureMessage, getExtraction, getWorkspace, queueExtraction,
-  saveReview, updateCourseDetails, uploadSyllabus, workspacePath,
-} from './api'
-import type { CourseOffering, CourseWorkspace, ExtractionRun, SavedReview, Syllabus } from './api'
+import type { ReactNode } from 'react'
+import { useNavigate } from 'react-router'
+import { useApp } from '../../context/AppContext'
+import { api } from '../../services/api'
+import { WorkspaceError } from '../../services/workspaceService'
+import type { CloItem, Course, ExtractionRun, Syllabus } from '../../types/domain'
 import { ConfirmDialog, Notice, Processing } from './controls'
-import { CourseSuggestions, ReviewPanel, SyllabusPanel } from './ReviewPanels'
-import type { EditableClo } from './ReviewPanels'
+import { extractorPath } from './navigation'
+import { ReviewPanel, SyllabusPanel } from './ReviewPanels'
 
-interface DialogAction {
-  title: string
-  text: string
-  label: string
-  proceed: () => void
-}
+interface DialogAction { title: string; text: string; label: string; proceed: () => void }
 
 let nextOutcomeId = 0
+const editable = (outcomes: CloItem[]) => outcomes.map((item) => ({ ...item, id: nextOutcomeId++ }))
+const active = (run?: Pick<ExtractionRun, 'status'>) => run?.status === 'QUEUED' || run?.status === 'PROCESSING'
+const message = (failure: unknown) => failure instanceof Error ? failure.message : 'Could not complete this action.'
 
-function editable(review: SavedReview) {
-  return review.items.map((item): EditableClo => ({ ...item, id: nextOutcomeId++ }))
-}
-
-function initialReview({ draft, latestExtraction, latestConfirmedCloSet }: CourseWorkspace): SavedReview {
-  if (draft) return draft
-  if (latestExtraction?.result && (!latestConfirmedCloSet
-      || (latestExtraction.createdAt && Date.parse(latestExtraction.createdAt) > Date.parse(latestConfirmedCloSet.confirmedAt)))) {
-    return { items: latestExtraction.result.clos, sourceExtractionId: latestExtraction.id }
+function initialReview(course: Course) {
+  const { draft, latestConfirmedSet: confirmed, latestExtraction: extraction } = course
+  if (draft) return {
+    items: draft.items ?? draft.outcomes.map((statement) => ({ label: null, statement, sourcePage: null })),
+    sourceExtractionId: draft.sourceExtractionId ?? null,
   }
-  return latestConfirmedCloSet ?? { items: [], sourceExtractionId: null }
+  if (extraction?.result && (!confirmed || Date.parse(extraction.createdAt) > Date.parse(confirmed.confirmedAt))) {
+    return { items: extraction.result.clos, sourceExtractionId: extraction.id }
+  }
+  return { items: confirmed?.items ?? [], sourceExtractionId: confirmed?.sourceExtractionId ?? null }
 }
 
-function inProgress(run?: ExtractionRun | null) {
-  return run?.status === 'QUEUED' || run?.status === 'PROCESSING'
-}
-
-export default function ExtractorReview({ workspace, coordinator, onExpired, onGuardChange, onCourseUpdated }: {
-  workspace: CourseWorkspace
-  coordinator: boolean
-  onExpired: () => void
+export default function ExtractorReview({ course, coursePicker, onGuardChange, onReload }: {
+  course: Course
+  coursePicker: ReactNode
   onGuardChange: (id: string, dirty: boolean, busy: boolean) => void
-  onCourseUpdated: (course: CourseOffering) => void
+  onReload: () => void
 }) {
+  const { profile, invalidate, expireSession } = useApp()
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
   const queueKey = useRef<{ syllabusId: string; key: string } | null>(null)
-  const applyScan = useRef(!workspace.draft)
-  const [course, setCourse] = useState(workspace)
-  const [syllabus, setSyllabus] = useState(workspace.currentSyllabus)
-  const [run, setRun] = useState(workspace.latestExtraction)
-  const [baseline, setBaseline] = useState(() => initialReview(workspace))
-  const [items, setItems] = useState(() => editable(baseline))
+  const applyScan = useRef(!course.draft)
+  const [syllabus, setSyllabus] = useState(course.syllabus)
+  const [page, setPage] = useState(1)
+  const [baseline, setBaseline] = useState(() => initialReview(course))
+  const [items, setItems] = useState(() => editable(baseline.items))
   const [sourceExtractionId, setSource] = useState(baseline.sourceExtractionId)
-  const [saved, setSaved] = useState<SavedReview | null>(workspace.draft)
-  const [revision, setRevision] = useState(workspace.reviewRevision)
-  const [page, setPage] = useState<number | null>(null)
-  const [action, setAction] = useState('')
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
+  const [expectedRevision, setExpectedRevision] = useState(course.reviewRevision ?? 0)
+  const [job, setJob] = useState<Pick<ExtractionRun, 'id' | 'status'> | undefined>(course.latestExtraction)
+  const [jobId, setJobId] = useState(() => active(course.latestExtraction) ? course.latestExtraction?.id : undefined)
+  const [warnings, setWarnings] = useState(course.latestExtraction?.result?.warnings ?? [])
+  const [suggestion, setSuggestion] = useState(course.latestExtraction?.result)
+  const [jobError, setJobError] = useState(course.latestExtraction?.failure?.message ?? '')
   const [pollError, setPollError] = useState('')
   const [pollAttempt, setPollAttempt] = useState(0)
-  const [comparison, setComparison] = useState<CourseWorkspace | null>(null)
+  const [action, setAction] = useState('')
+  const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
+  const [comparison, setComparison] = useState<Course>()
+  const [success, setSuccess] = useState('')
   const [dialog, setDialog] = useState<DialogAction | null>(null)
-  const review: SavedReview = { items: items.map(({ label, statement, sourcePage }) => ({ label, statement, sourcePage })), sourceExtractionId }
-  const dirty = JSON.stringify(review.items) !== JSON.stringify(baseline.items) || review.sourceExtractionId !== baseline.sourceExtractionId
-  const activeId = inProgress(run) ? run!.id : undefined
-  const busy = !!action || !!activeId
+  const review = { items: items.map(({ statement, label, sourcePage }) => ({ statement, label, sourcePage })), sourceExtractionId }
+  const dirty = sourceExtractionId !== baseline.sourceExtractionId || items.length !== baseline.items.length
+    || items.some(({ statement, label, sourcePage }, index) => {
+      const previous = baseline.items[index]
+      return statement !== previous.statement || label !== previous.label || sourcePage !== previous.sourcePage
+    })
+  const busy = !!action || !!jobId
 
   useEffect(() => {
-    onGuardChange(workspace.id, dirty, busy)
-  }, [workspace.id, dirty, busy, onGuardChange])
+    onGuardChange(course.id, dirty, busy)
+  }, [course.id, dirty, busy, onGuardChange])
 
   useEffect(() => {
     if (!dirty) return
-    function beforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault()
-    }
+    const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', beforeUnload)
     return () => window.removeEventListener('beforeunload', beforeUnload)
   }, [dirty])
 
   useEffect(() => {
-    if (!activeId) return
-    const controller = new AbortController()
+    if (!jobId) return
+    let current = true
     let timer: number | undefined
-
     async function poll(id: string) {
       try {
-        const next = await getExtraction(id, controller.signal)
-        if (controller.signal.aborted) return
-        setRun(next)
+        const next = await api.extraction(id)
+        if (!current) return
+        setJob(next)
         if (next.preparationStatus) {
-          setSyllabus((prev) => prev && { ...prev, preparationStatus: next.preparationStatus! })
+          const status = next.preparationStatus
+          setSyllabus((previous) => previous?.id === next.syllabusId ? { ...previous, preparationStatus: status } : previous)
         }
-        if (inProgress(next)) {
-          timer = window.setTimeout(() => { void poll(id) }, 1250)
+        if (active(next)) {
+          timer = window.setTimeout(() => { void poll(id) }, 650)
           return
         }
+        setJobId(undefined)
+        setJobError(next.failure?.message ?? '')
+        setWarnings(next.result?.warnings ?? [])
+        setSuggestion(next.result)
         if (next.result && applyScan.current) {
-          const fresh = { items: next.result.clos, sourceExtractionId: next.id }
-          setItems(editable(fresh))
-          setBaseline(fresh)
+          setItems(editable(next.result.clos))
           setSource(next.id)
-          setPage(null)
         }
       } catch (failure) {
-        if (!controller.signal.aborted) setPollError(failureMessage(failure, onExpired))
+        if (current) {
+          if (failure instanceof WorkspaceError && failure.code === 'UNAUTHENTICATED') expireSession()
+          else setPollError(message(failure))
+        }
       }
     }
+    void poll(jobId)
+    return () => { current = false; window.clearTimeout(timer) }
+  }, [jobId, pollAttempt, expireSession])
 
-    void poll(activeId)
-    return () => {
-      controller.abort()
-      window.clearTimeout(timer)
-    }
-  }, [activeId, onExpired, pollAttempt])
-
-  function resetFeedback() {
+  async function run(label: string, operation: () => Promise<void>) {
+    setAction(label)
     setError('')
     setSuccess('')
-    setPollError('')
-  }
-
-  async function startScan(document: Syllabus) {
-    if (queueKey.current?.syllabusId !== document.id) {
-      queueKey.current = { syllabusId: document.id, key: crypto.randomUUID() }
-    }
-    const queued = await queueExtraction(document.id, queueKey.current.key)
-    queueKey.current = null
-    applyScan.current = true
-    if (!inProgress(queued)) {
-      // An idempotent retry can refer to a job that completed before its first response reached the browser.
-      setRun({ ...queued, status: 'QUEUED' })
-      return
-    }
-    setRun(queued)
-  }
-
-  async function upload(file: File) {
-    setAction('Uploading syllabus…')
-    resetFeedback()
     try {
-      const document = await uploadSyllabus(workspace.id, file)
-      setSyllabus(document)
-      setPage(null)
-      setRun(null)
-      setRevision(0)
-      setSaved(null)
-      setComparison(null)
-      setConflict(false)
-      const empty = { items: [], sourceExtractionId: null }
-      setBaseline(empty)
-      setItems([])
-      setSource(null)
-      setAction('Queueing extraction…')
-      await startScan(document)
+      await operation()
     } catch (failure) {
-      setError(failureMessage(failure, onExpired))
+      if (failure instanceof WorkspaceError && failure.code === 'UNAUTHENTICATED') {
+        expireSession()
+        return
+      }
+      setError(message(failure))
+      if (failure instanceof WorkspaceError && ['REVIEW_CONFLICT', 'SYLLABUS_SUPERSEDED'].includes(failure.code)) setConflict(true)
     } finally {
       setAction('')
     }
+  }
+
+  async function startScan(document: Syllabus) {
+    if (queueKey.current?.syllabusId !== document.id) queueKey.current = { syllabusId: document.id, key: crypto.randomUUID() }
+    const queued = await api.queueExtraction(document.id, queueKey.current.key)
+    queueKey.current = null
+    applyScan.current = true
+    setJob(queued)
+    setJobError('')
+    setWarnings([])
+    setSuggestion(undefined)
+    setJobId(queued.id)
   }
 
   function chooseFiles(files: FileList | null) {
@@ -172,225 +151,155 @@ export default function ExtractorReview({ workspace, coordinator, onExpired, onG
       return
     }
     const file = files[0]
+    const proceed = () => void run('Uploading syllabus…', async () => {
+      const document = await api.upload(course.id, file)
+      setSyllabus(document)
+      setPage(1)
+      setExpectedRevision(0)
+      setConflict(false)
+      setComparison(undefined)
+      setJob(undefined)
+      setJobError('')
+      setWarnings([])
+      setSuggestion(undefined)
+      setBaseline({ items: [], sourceExtractionId: null })
+      setSource(null)
+      setItems([])
+      setAction('Queueing extraction…')
+      await startScan(document)
+    })
     if (syllabus) {
-      setDialog({
-        title: 'Upload a new syllabus version?',
-        text: dirty ? 'Your unsaved edits will be discarded. Earlier saved versions remain in course history.'
-          : 'This syllabus becomes the current version. Earlier saved versions remain in course history.',
-        label: 'Upload and scan',
-        proceed: () => { void upload(file) },
-      })
-    } else void upload(file)
+      setDialog({ title: 'Replace the syllabus?', text: 'The new file becomes current. Earlier saved reviews and confirmed sets remain in history.', label: 'Replace syllabus', proceed })
+    } else proceed()
   }
 
-  async function rescan() {
-    if (!syllabus || busy) return
-    setAction('Queueing extraction…')
-    resetFeedback()
-    try {
-      await startScan(syllabus)
-    } catch (failure) {
-      setError(failureMessage(failure, onExpired))
-    } finally {
-      setAction('')
-    }
-  }
-
-  function discard() {
-    if (!saved) {
-      navigate(workspacePath(workspace.id))
-      return
-    }
-    setItems(editable(saved))
-    setSource(saved.sourceExtractionId)
-    setBaseline(saved)
-    resetFeedback()
-    setComparison(null)
-  }
-
-  async function persist(confirm: boolean) {
-    if (!syllabus || busy || conflict) return
-    resetFeedback()
-    setAction(confirm ? 'Confirming outcomes…' : 'Saving draft…')
-    try {
-      const response = await saveReview(syllabus.id, review, revision, confirm)
-      if (confirm) {
-        navigate(`${workspacePath(workspace.id)}?tab=confirmed-clos`)
-        return
-      }
-      setSaved(response.draft)
-      setRevision(response.revision)
-      setBaseline(review)
-      setSuccess('Draft saved.')
-    } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 409) setConflict(true)
-      setError(failureMessage(failure, onExpired))
-    } finally {
-      setAction('')
-    }
-  }
-
-  async function compare() {
-    setAction('Opening latest saved review…')
-    try {
-      setComparison(await getWorkspace(workspace.id))
-    } catch (failure) {
-      setError(failureMessage(failure, onExpired))
-    } finally {
-      setAction('')
-    }
-  }
-
-  function loadLatestDraft() {
-    if (!comparison || comparison.currentSyllabus?.id !== syllabus?.id) return
-    const latest = initialReview(comparison)
-    setItems(editable(latest))
-    setBaseline(latest)
-    setSource(latest.sourceExtractionId)
-    setSaved(comparison.draft)
-    setRevision(comparison.reviewRevision)
-    setRun(comparison.latestExtraction)
-    applyScan.current = !comparison.draft
-    setConflict(false)
-    setComparison(null)
-    setError('')
-  }
-
-  async function applyCourseDetails(fields: { title?: string; description?: string }) {
-    setAction('Saving course details…')
-    resetFeedback()
-    try {
-      const updated = await updateCourseDetails(workspace.id, fields)
-      setCourse((prev) => ({ ...prev, ...updated }))
-      onCourseUpdated(updated)
-      setSuccess('Course details updated.')
-    } catch (failure) {
-      setError(failureMessage(failure, onExpired))
-    } finally {
-      setAction('')
-    }
+  function rescan(document: Syllabus) {
+    const proceed = () => void run('Queueing extraction…', () => startScan(document))
+    if (dirty) {
+      setDialog({ title: 'Run extraction again?', text: 'A successful extraction will replace your unsaved edits.', label: 'Run extraction', proceed })
+    } else proceed()
   }
 
   function addOutcome() {
     const id = nextOutcomeId++
-    setItems((prev) => [...prev, { id, label: null, statement: '', sourcePage: null }])
-    requestAnimationFrame(() => document.getElementById(`extractor-clo-${id}`)?.focus())
+    setItems((previous) => [...previous, { id, statement: '', label: null, sourcePage: null }])
+    requestAnimationFrame(() => document.getElementById('extractor-clo-' + id)?.focus())
   }
 
   function moveOutcome(index: number, direction: -1 | 1) {
-    setItems((prev) => {
-      const next = [...prev]
-      const destination = index + direction
-      if (destination < 0 || destination >= next.length) return prev
-      const [moved] = next.splice(index, 1)
-      next.splice(destination, 0, moved)
+    setItems((previous) => {
+      const next = [...previous]
+      const [item] = next.splice(index, 1)
+      next.splice(index + direction, 0, item)
       return next
     })
   }
 
-  const comparisonItems = comparison?.draft?.items ?? comparison?.latestConfirmedCloSet?.items ?? []
-  const progress = action || (!activeId || pollError ? '' : syllabus?.preparationStatus === 'PENDING'
-    ? 'Preparing the PDF preview…'
-    : run?.status === 'QUEUED' ? 'Extraction queued…' : 'Reading the syllabus and extracting outcomes…')
+  async function save(confirm: boolean) {
+    if (!syllabus || conflict) return
+    const saved = await api.saveReview(syllabus.id, { ...review, expectedRevision }, confirm)
+    invalidate()
+    if (confirm) {
+      onGuardChange(course.id, false, false)
+      navigate(extractorPath(course.id, 'confirmed'))
+    } else {
+      setExpectedRevision(saved.revision)
+      setBaseline(review)
+      setSuccess('Draft saved.')
+    }
+  }
 
+  const currentSet = course.latestConfirmedSet?.syllabusId === syllabus?.id ? course.latestConfirmedSet : undefined
+  const suggestedTitle = suggestion?.suggestedCourseTitle
+  const suggestedDescription = suggestion?.suggestedCourseDescription
+  const differentTitle = suggestedTitle && suggestedTitle.trim() !== course.title.trim()
+  const differentDescription = suggestedDescription && suggestedDescription.trim() !== course.description?.trim()
+  const comparisonStatements = comparison?.draft?.items?.map(({ statement }) => statement)
+    ?? comparison?.draft?.outcomes ?? comparison?.latestConfirmedSet?.items.map(({ statement }) => statement) ?? []
   return (
     <>
-      {syllabus && (
-        <div className="extractor-document-bar">
-          <span>Reviewing syllabus <strong>version {syllabus.versionNumber}</strong>
-            {dirty && <span className="extractor-unsaved">Unsaved changes</span>}
-          </span>
-          <button className="extractor-button extractor-button--primary" type="button" disabled={busy}
-            onClick={() => input.current?.click()}>
-            <Upload size={16} aria-hidden="true" /> Upload new syllabus
-          </button>
-        </div>
-      )}
-      <input ref={input} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        hidden onChange={(event) => {
-          chooseFiles(event.currentTarget.files)
-          event.currentTarget.value = ''
-        }} />
-      {progress && <Processing>{progress}</Processing>}
-      {(error || conflict) && (
-        <Notice kind="error">
-          {error || 'Review changed. Compare the latest saved revision before saving.'}
-          {conflict && !comparison && <button className="extractor-text-button" type="button" disabled={!!action} onClick={() => { void compare() }}>
-            Compare latest saved review
-          </button>}
-        </Notice>
-      )}
-      {success && <Notice kind="success">{success}</Notice>}
-      {pollError && <Notice kind="error">
-        {pollError}
-        <button className="extractor-text-button" type="button" onClick={() => {
-          setPollError('')
-          setPollAttempt((attempt) => attempt + 1)
-        }}>Retry status check</button>
+      <div className="extractor-workspace-bar">
+        {coursePicker}
+        {syllabus && <div className="extractor-document-bar">
+          <div className="extractor-document-heading">
+            <span className="extractor-panel-icon"><FileText size={19} aria-hidden="true" /></span>
+            <div><p>Current syllabus · Version {syllabus.version}</p><strong>{syllabus.fileName}</strong></div>
+          </div>
+          <div className="extractor-document-actions">
+            {currentSet && <button className="extractor-button extractor-button--quiet" type="button" disabled={busy || dirty}
+              onClick={() => navigate(extractorPath(course.id, 'confirmed'))}>Confirmed outcomes</button>}
+            <button className="extractor-button" type="button" disabled={busy} onClick={() => input.current?.click()}>
+              <Upload size={16} aria-hidden="true" /> Replace syllabus
+            </button>
+            <button className="extractor-button" type="button" disabled={busy} onClick={() => rescan(syllabus)}>
+              <RefreshCw size={16} aria-hidden="true" /> {job?.status === 'FAILED' ? 'Retry extraction' : job ? 'Rescan syllabus' : 'Run extraction'}
+            </button>
+          </div>
+        </div>}
+      </div>
+      <input ref={input} type="file" accept=".pdf,.docx" hidden onChange={(event) => {
+        chooseFiles(event.currentTarget.files)
+        event.currentTarget.value = ''
+      }} />
+      {(action || (jobId && !pollError)) && <Processing>{action || (job?.status === 'QUEUED' ? 'Extraction queued…' : 'Extracting outcomes…')}</Processing>}
+      {(error || conflict) && <Notice kind="error">{error || 'A different review revision is current.'}
+        {conflict && !comparison && <button className="extractor-text-button" type="button" disabled={busy}
+          onClick={() => void run('Loading saved review…', async () => setComparison(await api.courseDetail(course.id)))}>
+          Compare saved review
+        </button>}
       </Notice>}
-      {run?.failure && !progress && <Notice kind="error">{run.failure.message}</Notice>}
-      {comparison && (
-        <section className="extractor-comparison" aria-label="Latest saved review">
-          <h3>Latest saved review</h3>
-          {comparison.currentSyllabus?.id === syllabus?.id ? (
-            <>
-              <p>Revision {comparison.reviewRevision}. Your working copy is still in the editor.</p>
-              {comparisonItems.length ? (
-                <ol>{comparisonItems.map((item, index) => <li key={index}>{item.statement || 'Blank outcome'}</li>)}</ol>
-              ) : <p>There are no saved outcomes for this syllabus version.</p>}
-              <button className="extractor-button" type="button" onClick={() => setDialog({
-                title: 'Open the latest saved review?',
-                text: 'This will replace your current working copy.',
-                label: 'Open latest review',
-                proceed: loadLatestDraft,
-              })}>Open latest review</button>
-            </>
-          ) : (
-            <>
-              <p>A newer syllabus is current. Open it separately to keep this working copy visible.</p>
-              <Link className="extractor-button" to={extractorPath(workspace.id)} target="_blank" rel="noreferrer">Open current syllabus</Link>
-            </>
-          )}
-        </section>
-      )}
-      <div className={`extractor-panels${syllabus?.preparationStatus === 'READY' ? ' extractor-panels--document' : ''}`}>
-        <SyllabusPanel syllabus={syllabus} page={page} busy={busy} onPage={setPage} onExpired={onExpired}
+      {comparison && conflict && <section className="extractor-workspace-bar extractor-suggestions" aria-label="Latest saved review">
+        <h3>Latest saved review</h3>
+        <p>{comparison.syllabus?.id === syllabus?.id ? `Revision ${comparison.reviewRevision ?? 0}` : 'A newer syllabus is current.'}</p>
+        {comparisonStatements.length
+          ? <ul>{comparisonStatements.map((statement, index) => <li key={index}>{statement || 'Blank outcome'}</li>)}</ul>
+          : <p>No saved outcomes for the current syllabus.</p>}
+        <button className="extractor-button" type="button" onClick={() => setDialog({
+          title: 'Reload the latest saved review?', text: 'Your working copy will be replaced with the current saved review.', label: 'Reload review', proceed: onReload,
+        })}>Reload saved review</button>
+      </section>}
+      {pollError && <Notice kind="error">{pollError} <button className="extractor-text-button" type="button" onClick={() => {
+        setPollError(''); setPollAttempt((value) => value + 1)
+      }}>Retry status check</button></Notice>}
+      {jobError && <Notice kind="error">{jobError}</Notice>}
+      {warnings.length > 0 && <Notice><ul>{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></Notice>}
+      {(differentTitle || differentDescription) && <details className="extractor-workspace-bar extractor-suggestions">
+        <summary>Course details suggested by the syllabus</summary>
+        {differentTitle && <p><strong>Title</strong> {suggestedTitle}</p>}
+        {differentDescription && <p><strong>Description</strong> {suggestedDescription}</p>}
+        {profile?.role === 'PROGRAM_COORDINATOR' && <button type="button" className="extractor-button" disabled={busy} onClick={() => {
+          setDialog({ title: 'Apply syllabus details?', text: 'These details will update the course record.', label: 'Apply details',
+            proceed: () => void run('Saving course details…', async () => {
+              await api.updateCourse(course.id, {
+                ...(differentTitle ? { title: suggestedTitle } : {}),
+                ...(differentDescription ? { description: suggestedDescription } : {}),
+              })
+              invalidate()
+              setSuccess('Course details updated.')
+            }) })
+        }}>Apply syllabus details</button>}
+      </details>}
+      {success && <Notice kind="success">{success}</Notice>}
+      <div className={'extractor-panels extractor-panels--' + (syllabus ? 'document' : 'upload')}>
+        <SyllabusPanel key={syllabus?.id ?? 'upload'} syllabus={syllabus} busy={busy} page={page} onPage={setPage}
           onBrowse={() => input.current?.click()} onDrop={chooseFiles} />
-        <ReviewPanel items={items} enabled={!!syllabus} busy={busy} hasDraft={!!saved} savedRevision={revision} pending={!!activeId} activePage={page}
-          onAdd={addOutcome}
-          onEdit={(id, statement) => setItems((prev) => prev.map((item) => item.id === id ? { ...item, statement } : item))}
-          onRemove={(index) => setItems((prev) => prev.filter((_, position) => position !== index))}
-          onMove={moveOutcome}
-          onPage={syllabus?.preparationStatus === 'READY' ? (sourcePage) => {
+        {syllabus && <ReviewPanel items={items} busy={busy} conflict={conflict} dirty={dirty} hasDraft={(course.draft?.syllabusVersion === syllabus.version || success === 'Draft saved.')}
+          onAdd={addOutcome} onEdit={(id, statement) => setItems((previous) => previous.map((item) => item.id === id ? { ...item, statement } : item))}
+          onRemove={(index) => setItems((previous) => previous.filter((_, position) => position !== index))} onMove={moveOutcome}
+          onPage={syllabus.preparationStatus === 'READY' ? (sourcePage) => {
             setPage(sourcePage)
-            document.getElementById('syllabus-heading')?.closest('section')?.scrollIntoView({ block: 'nearest' })
+            document.getElementById('syllabus-heading')?.scrollIntoView({ block: 'nearest' })
           } : undefined}
-          onDiscard={() => {
-            if (!dirty) discard()
-            else setDialog({ title: 'Discard your changes?', text: saved ? 'The last saved draft will be restored.' : 'You’ll return to Course Workspace.',
-              label: 'Discard changes', proceed: discard })
-          }}
-          onRescan={() => {
-            if (!dirty) void rescan()
-            else setDialog({ title: 'Rescan this syllabus?', text: 'A successful scan will replace your unsaved edits. Your saved draft stays available.',
-              label: 'Rescan syllabus', proceed: () => { void rescan() } })
-          }}
-          onSave={() => { if (!conflict) void persist(false); else void compare() }}
-          onConfirm={() => {
-            if (conflict) { void compare(); return }
-            setDialog({ title: 'Confirm the reviewed outcomes?', text: 'The outcomes will be saved as a confirmed version for this syllabus.',
-              label: 'Confirm & Save', proceed: () => { void persist(true) } })
-          }}
-        >
-          {run?.result?.warnings.length ? <Notice><ul>{run.result.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></Notice> : null}
-          <CourseSuggestions result={run?.result} course={course} coordinator={coordinator} busy={busy}
-            onApply={(fields) => setDialog({
-              title: 'Apply syllabus details?',
-              text: 'The selected title or description from the syllabus will become the saved course metadata.',
-              label: 'Apply details',
-              proceed: () => { void applyCourseDetails(fields) },
-            })} />
-        </ReviewPanel>
+          onDiscard={() => setDialog({
+            title: 'Discard your changes?', text: 'Your edits to this review will be reset.', label: 'Discard changes',
+            proceed: () => { setItems(editable(baseline.items)); setSource(baseline.sourceExtractionId); setError(''); setSuccess('') },
+          })}
+          onSave={() => void run('Saving draft…', () => save(false))}
+          onConfirm={() => setDialog({
+            title: 'Confirm the reviewed outcomes?', text: 'The nonblank outcomes will be saved as a confirmed version for this syllabus.', label: 'Confirm outcomes',
+            proceed: () => void run('Confirming outcomes…', () => save(true)),
+          })}
+        />}
       </div>
       {dialog && <ConfirmDialog action={dialog} onCancel={() => setDialog(null)} onConfirm={() => {
         setDialog(null)

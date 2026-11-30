@@ -1,39 +1,26 @@
-# Backend integration readiness
+# Frontend integration readiness
 
-The frontend remains on `mockApi`. No backend endpoint is called by the application shell in this preparation pass.
+The frontend runs with browser fixtures. [WorkspaceService](src/services/workspaceService.ts) defines the operations used by the screens, and [api.ts](src/services/api.ts) selects the local implementation. Backend source and configuration are unchanged.
 
-## Implemented backend and matching UI
+| Workflow | Current backend contract | Frontend behavior |
+| --- | --- | --- |
+| Session and roles | `POST /api/auth/sign-in`, `GET /api/auth/me`, `POST /api/auth/sign-out` | Coordinators land in Course Overview. Lecturers land in the Extractor and can review syllabi for their existing course access. Lecturers without access see a message directing them to their program coordinator. |
+| Academic periods and course access | `GET /api/academic-periods`, `GET /api/lecturers/me/courses` | Course filters and coordinator forms use the period catalog. The lecturer session uses existing course access. The frontend provides no lecturer self-selection workflow. |
+| Course directory and overview | `GET /api/courses`, `GET /api/courses/overview` | Queries send period IDs, study year, term, status, and search. The coordinator overview uses backend aggregate counts. The lecturer overview derives counts from its scoped course pages. |
+| Create and edit courses | `POST /api/courses`, `PATCH /api/courses/:courseId` | Both actions are coordinator-only in the frontend and demo service. Creation supplies `academicPeriodId`. Edits omit the period ID. |
+| Course detail and history | `GET /api/courses/:courseId`, `GET /api/courses/:courseId/history` | Detail reads the current syllabus, active draft, latest extraction, and latest confirmed set. History lists syllabus versions, extraction runs, and confirmed set summaries. |
+| Syllabus and extraction | `POST /api/courses/:courseId/syllabi`, `GET /api/syllabi/:syllabusId/file` with `variant`, `POST /api/syllabi/:syllabusId/extractions`, `GET /api/extractions/:extractionId` | The editor uploads a file, queues a job with an idempotency key, and polls the returned ID. It handles preparation, failure, retry, warnings, source pages, and coordinator application of suggested metadata. The demo previews local PDFs and simulates conversion failure for DOCX. |
+| Review and export | `PUT /api/syllabi/:syllabusId/draft`, `POST /api/syllabi/:syllabusId/confirm`, `GET /api/clo-sets/:cloSetId/export` with `format` | Reviews carry CLO items, the source extraction ID, and the expected revision. Conflicts offer comparison and preserve the working copy until reload is accepted. Confirmations create versioned sets, and export uses the confirmed set ID, including historical sets. |
+| Activities and preferences | `GET /api/activities`, `PATCH /api/auth/me/preferences` | The coordinator activity feed uses the backend action types, filters, and pagination. Date boundaries use Cambodia time. Both roles can update their personal theme, with rollback on save failure. |
 
-| Backend capability | Frontend readiness |
-| --- | --- |
-| Session sign-in, sign-out, and profile | Sign-in, protected routing, sign-out, and nullable coordinator onboarding handling are ready. |
-| Academic periods and course options | Setup and course forms expose academic year, study year, term, and course selection. Replace hardcoded mock options with `/academic-periods` and period-scoped `/course-options`. |
-| Lecturer selections | Add/remove rows, duplicate prevention, initial setup, and later course management are ready. |
-| Paginated course directory | Filters, result totals, previous/next page controls, empty states, and study-year grouping are ready. |
-| Coordinator overview | Metrics, readiness pipeline, filters, course creation, and course navigation are ready. |
-| Course detail and coordinator updates | Read-only period metadata and editable permitted course fields match backend authorization. |
+Coordinator management of lecturer assignments, syllabus deletion, and per-lecturer CLO approval are outside the current backend API. The backend still supports lecturer self-selection and lecturer course creation. Apply the coordinator-only policy server-side and define how lecturer access is provisioned before enabling live integration.
 
-## Planned backend routes with reserved UI
+Automatic CLO-to-PLO mapping belongs to the system after confirmation. The current backend has no mapping job or PLO model, so the extractor ends at confirmation.
 
-| Planned capability | Existing UI |
-| --- | --- |
-| Syllabus upload, original download, and PDF preview | Extractor upload/drop zone, preparation states, preview, original download, retry, and replacement confirmation. |
-| Durable extraction jobs | Queued, processing, succeeded, failed, retry, and empty-result states. |
-| Shared CLO draft and revision conflicts | Draft editing, expected revision, conflict comparison, reload, save, and confirm actions. |
-| Immutable confirmed sets and export | Confirmed CLO tab plus CSV/JSON export controls. |
-| Course and syllabus history | Course History tab and current-version labels. |
-| Activities | Coordinator-only searchable/filterable audit feed. |
-| Theme preferences | Light/dark preference UI with optimistic, saving, success, and error states. |
+## Connecting the service later
 
-## Integration boundary
-
-- Keep backend DTOs and UI models separate. `src/integration/backend-contract.ts` contains the initial DTOs, payloads, routes, and mapping helpers.
-- Replace `src/services/api.ts` with an HTTP implementation only when integration begins.
-- Load `/auth/me` and lecturer selections together for lecturers, then merge `courseIds` through `profileFromBackend`.
-- Use backend academic-period IDs for course creation; do not send academic year, study year, and term as authorization inputs.
-- Preserve server pagination metadata instead of assuming all courses are loaded.
-- Treat backend error codes as UI state, especially `UNAUTHENTICATED`, `ONBOARDING_REQUIRED`, `COURSE_EXISTS`, `REVIEW_CONFLICT`, `PAYLOAD_TOO_LARGE`, and `INVALID_INPUT`.
-- The backend modules for syllabi, extraction, reviews, history, activities, exports, and preferences are currently placeholders. Do not treat a `204` placeholder as a completed workflow.
-- The Course Workspace includes a prepared "Remove current PDF" flow for the mock environment. The backend currently has no syllabus delete/archive route; integration needs an explicit retention-safe endpoint before enabling that action against real data.
-- Coordinator lecturer assignment is prepared in Course Overview and Course Workspace using mock data. The current backend explicitly supports lecturer self-selection only and does not expose teaching teams to coordinators. Integration requires coordinator-authorized course staffing endpoints, such as `GET /courses/:courseId/lecturers` and `PUT /courses/:courseId/lecturers`.
-- Per-lecturer confirmation status is also a new backend requirement. The current confirmed CLO record identifies one confirming actor, but it cannot represent confirmation or acknowledgement by every assigned lecturer. Add a course/CLO-version lecturer confirmation model before wiring these status labels to real data.
+1. Implement the HTTP transport behind `WorkspaceService`. Forward the same-origin session cookie and the backend error code and message. Combine the lecturer profile with `GET /api/lecturers/me/courses` when restoring their session.
+2. Map `academicPeriod.academicYear.{id,label}` to the frontend period model. Map syllabus `originalFilename`, `versionNumber`, `createdAt`, and `mimeType` to the presentation fields. Preserve source page, source extraction, revision numbers, and confirmed set IDs. The history endpoint returns confirmed set counts and extraction summaries.
+3. Send syllabus uploads as multipart with a single `file` field. Forward the `Idempotency-Key` header on queue requests. Use binary responses for downloads and preserve the original filename from the backend.
+4. Map activity `actor`, `course`, and `actionType` to the feed model. The backend supplies event types and identifiers, which the UI can turn into display text.
+5. Run the frontend against a seeded backend to verify sessions, authorization, pagination, conflicts, upload preparation, and exports. The local demo does not exercise the backend session cookie, Gemini, or LibreOffice.

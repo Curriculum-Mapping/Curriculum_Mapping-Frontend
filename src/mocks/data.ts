@@ -3,7 +3,7 @@ import type { ActivityRecord, Course, Profile } from '../types/domain'
 export const coordinatorFixture: Profile = {
   id: 'user-coordinator', displayName: 'Vitou Porleak', email: 'coordinator@cadt.edu.kh',
   role: 'PROGRAM_COORDINATOR', program: { id: 'idt', code: 'IDT', name: 'Institute of Digital Technology' },
-  theme: 'light', hasCompletedOnboarding: true, courseIds: [],
+  theme: 'light', hasCompletedOnboarding: null, courseIds: [],
 }
 
 export const lecturerFixture: Profile = {
@@ -26,7 +26,7 @@ export const databaseLecturerFixture: Profile = {
   courseIds: ['ay26-cs225', 'ay26-cs221'],
 }
 
-const p = (id: string, academicYear: string, studyYear: number, term: number) => ({ id, academicYear, studyYear, term })
+const p = (id: string, academicYear: string, studyYear: number, term: number) => ({ id, academicYear, academicYearId: academicYear.slice(0, 4), studyYear, term })
 
 export const seedCourses: Course[] = [
   {
@@ -56,7 +56,7 @@ export const seedCourses: Course[] = [
   {
     id: 'ay26-cs225', code: 'CS225', title: 'Database Design & Analysis', credits: 3, studyHours: 60,
     description: 'Relational data modeling, schema normalization, SQL design, and query optimization.',
-    period: p('ay26-y2-t3b', '2026–2027', 2, 3), status: 'AWAITING_REVIEW',
+    period: p('ay26-y2-t3', '2026–2027', 2, 3), status: 'AWAITING_REVIEW',
     syllabus: { id: 'syl-db-1', fileName: 'CS225_Database_Outline.docx', version: 1, uploadedBy: 'Yan Sovanpisoth', uploadedAt: '2026-11-07T10:00:00+07:00', type: 'DOCX' },
     confirmedOutcomes: [], draft: { revision: 1, savedAt: '2026-11-27T11:20:00+07:00', syllabusVersion: 1, outcomes: [
       'Design conceptual entity-relationship schemas from business specifications.',
@@ -92,11 +92,11 @@ export const seedCourses: Course[] = [
 ]
 
 export const seedActivities: ActivityRecord[] = [
-  { id: 'act-1', actor: 'Vitou Porleak', type: 'CLO_CONFIRMED', action: 'Confirmed 4 learning outcomes', courseId: 'ay26-cs221', courseCode: 'CS221', courseTitle: 'Algorithms & Data Structures', period: seedCourses[1].period, details: 'Approved reviewed outcomes and taxonomy wording.', occurredAt: '2026-11-29T08:15:00+07:00' },
-  { id: 'act-2', actor: 'Yan Sovanpisoth', type: 'RESCANNED', action: 'Triggered syllabus rescan', courseId: 'ay26-cs225', courseCode: 'CS225', courseTitle: 'Database Design & Analysis', period: seedCourses[2].period, details: 'Re-analyzed the uploaded DOCX document.', occurredAt: '2026-11-29T06:20:00+07:00' },
+  { id: 'act-1', actor: 'Vitou Porleak', type: 'CLOS_CONFIRMED', action: 'Confirmed 4 learning outcomes', courseId: 'ay26-cs221', courseCode: 'CS221', courseTitle: 'Algorithms & Data Structures', period: seedCourses[1].period, details: 'Approved reviewed outcomes and taxonomy wording.', occurredAt: '2026-11-29T08:15:00+07:00' },
+  { id: 'act-2', actor: 'Yan Sovanpisoth', type: 'RESCAN_COMPLETED', action: 'Triggered syllabus rescan', courseId: 'ay26-cs225', courseCode: 'CS225', courseTitle: 'Database Design & Analysis', period: seedCourses[2].period, details: 'Re-analyzed the uploaded DOCX document.', occurredAt: '2026-11-29T06:20:00+07:00' },
   { id: 'act-3', actor: 'Dara Vann', type: 'DRAFT_SAVED', action: 'Saved review draft', courseId: 'ay26-cs214', courseCode: 'CS214', courseTitle: 'Web Design', period: seedCourses[0].period, details: 'Saved three edited CLO statements.', occurredAt: '2026-11-28T14:18:00+07:00' },
   { id: 'act-4', actor: 'Vitou Porleak', type: 'SYLLABUS_UPLOADED', action: 'Uploaded new syllabus', courseId: 'ay26-cs311', courseCode: 'CS311', courseTitle: 'Software Engineering', period: seedCourses[4].period, details: 'Stored CS311_SE_Syllabus.pdf.', occurredAt: '2026-11-26T09:00:00+07:00' },
-  { id: 'act-5', actor: 'Program Coordinator', type: 'EXPORTED', action: 'Exported outcome records (CSV)', courseId: 'ay26-cs101', courseCode: 'CS101', courseTitle: 'Introduction to Computing', period: seedCourses[3].period, details: 'Generated a confirmed CLO export.', occurredAt: '2026-11-25T10:30:00+07:00' },
+  { id: 'act-5', actor: 'Program Coordinator', type: 'CLOS_EXPORTED', action: 'Exported outcome records (CSV)', courseId: 'ay26-cs101', courseCode: 'CS101', courseTitle: 'Introduction to Computing', period: seedCourses[3].period, details: 'Generated a confirmed CLO export.', occurredAt: '2026-11-25T10:30:00+07:00' },
 ]
 
 export const extractionFallback = [
