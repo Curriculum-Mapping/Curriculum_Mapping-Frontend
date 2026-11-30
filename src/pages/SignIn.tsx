@@ -1,61 +1,14 @@
-import { Info, LogIn } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, FileUp, LockKeyhole, Mail, ScanText, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, request } from '../features/auth/api'
-import type { Profile } from '../features/auth/api'
+import { useNavigate } from 'react-router'
+import { useApp } from '../context/AppContext'
 
-export default function SignIn({ onSignedIn }: { onSignedIn: (profile: Profile) => void }) {
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
-
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (pending) return
-    const form = new FormData(event.currentTarget)
-    setPending(true)
-    setError('')
-    try {
-      const profile = await request<Profile>('/auth/sign-in', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: form.get('email'), password: form.get('password') }),
-      })
-      onSignedIn(profile)
-    } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'Unable to reach the sign-in service. Try again.')
-    } finally {
-      setPending(false)
-    }
-  }
-
-  return (
-    <main className="sign-in">
-      <section className="sign-in-card" aria-labelledby="sign-in-heading">
-        <header>
-          <div className="brand-mark sign-in-mark" aria-hidden="true">C</div>
-          <h1 id="sign-in-heading">Sign In to CADT System</h1>
-          <p>Shared workspace for Lecturers &amp; Program Coordinators</p>
-        </header>
-        <form onSubmit={signIn}>
-          <div>
-            <label htmlFor="email">Academic Email</label>
-            <input id="email" name="email" type="email" autoComplete="username" maxLength={254} required />
-          </div>
-          <div>
-            <div className="password-label">
-              <label htmlFor="password">Password</label>
-              <span>Pre-assigned by admin</span>
-            </div>
-            <input id="password" name="password" type="password" autoComplete="current-password" maxLength={1024} required />
-          </div>
-          <p className="sign-in-note"><Info size={14} aria-hidden="true" /> Phase 1 accounts are provisioned centrally.</p>
-          {error && <p className="sign-in-error" role="alert">{error}</p>}
-          <button className="primary-button" type="submit" disabled={pending}>
-            <LogIn size={16} aria-hidden="true" />
-            {pending ? 'Signing in…' : 'Sign In to Shared Workspace'}
-          </button>
-        </form>
-      </section>
-    </main>
-  )
+export default function SignIn() {
+  const { signIn } = useApp(); const navigate = useNavigate(); const [show, setShow] = useState(false); const [pending, setPending] = useState(false); const [error, setError] = useState('')
+  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const data = new FormData(event.currentTarget); setPending(true); setError(''); try { const profile = await signIn(String(data.get('email')), String(data.get('password'))); navigate(profile.role === 'PROGRAM_COORDINATOR' ? '/course-overview' : profile.hasCompletedOnboarding ? '/course-workspace' : '/setup/courses', { replace: true }) } catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to sign in.') } finally { setPending(false) } }
+  return <main className="signin-page">
+    <section className="signin-hero"><div className="signin-brand"><span className="brand-mark">C</span><div><strong>Curriculum Mapping</strong><small>Academic workspace</small></div></div><div className="hero-content"><span className="eyebrow">Course learning outcomes</span><h1>Curriculum Mapping<br/>System</h1><p>A shared workspace for syllabus preparation, extraction review, and trusted academic records.</p><div className="hero-steps"><article><b>01</b><FileUp/><span><strong>Upload a syllabus</strong><small>PDF or DOCX source document</small></span></article><article><b>02</b><ScanText/><span><strong>Review extracted outcomes</strong><small>Compare directly with the source</small></span></article><article><b>03</b><ShieldCheck/><span><strong>Confirm and save</strong><small>Preserve reviewed CLO records</small></span></article></div></div></section>
+    <section className="signin-form-wrap"><form className="signin-form" onSubmit={submit}><span className="eyebrow blue">CADT · Institute of Digital Technology</span><h2>Sign in</h2><p>Continue to your curriculum workspace.</p><label>Email address<div className="input-icon"><Mail/><input name="email" type="email" defaultValue="coordinator@cadt.edu.kh" required autoComplete="username"/></div></label><label>Password<div className="input-icon"><LockKeyhole/><input name="password" type={show ? 'text' : 'password'} defaultValue="demo1234" required autoComplete="current-password"/><button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? <EyeOff/> : <Eye/>}</button></div></label>{error && <p className="form-error" role="alert">{error}</p>}<button className="button primary signin-button" disabled={pending}>{pending ? 'Signing in…' : <>Sign in <ArrowRight/></>}</button><div className="demo-accounts"><strong>Demo accounts</strong><button type="button" onClick={() => { const input = document.querySelector<HTMLInputElement>('input[name=email]'); if(input) input.value='coordinator@cadt.edu.kh' }}>Coordinator · coordinator@cadt.edu.kh</button><button type="button" onClick={() => { const input = document.querySelector<HTMLInputElement>('input[name=email]'); if(input) input.value='lecturer@cadt.edu.kh' }}>Lecturer · lecturer@cadt.edu.kh</button><button type="button" onClick={() => { const input = document.querySelector<HTMLInputElement>('input[name=email]'); if(input) input.value='new.lecturer@cadt.edu.kh' }}>First sign-in · new.lecturer@cadt.edu.kh</button><small>Password: any non-empty value</small></div></form></section>
+  </main>
 }

@@ -1,96 +1,34 @@
-import { Activity, FolderKanban, LayoutGrid, LogOut, ScanText, UserCog, Workflow } from 'lucide-react'
+import { Activity, CalendarDays, FolderKanban, LayoutGrid, LogOut, Menu, ScanText, UserCog, Workflow, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { homeFor, request } from '../features/auth/api'
-import type { Profile } from '../features/auth/api'
+import { useApp } from '../context/AppContext'
 
-const navigation = [
-  { path: '/course-overview', label: 'Course Overview', icon: LayoutGrid, coordinator: true },
-  { path: '/course-workspace', label: 'Course Workspace', icon: FolderKanban },
-  { path: '/extractor', label: 'Extractor', icon: ScanText },
-  { label: 'Mapper', icon: Workflow },
-  { path: '/activities', label: 'Activities', icon: Activity, coordinator: true },
-  { path: '/account', label: 'Account & Preference', icon: UserCog },
+const items = [
+  { to: '/course-overview', label: 'Courses Overview', icon: LayoutGrid, coordinator: true },
+  { to: '/course-workspace', label: 'Course Workspace', icon: FolderKanban },
+  { to: '/extractor', label: 'Extractor', icon: ScanText },
+  { label: 'Mapper', icon: Workflow, disabled: true },
+  { to: '/activities', label: 'Activities', icon: Activity, coordinator: true },
+  { to: '/account', label: 'Account & Preference', icon: UserCog },
 ]
 
-export default function WorkspaceLayout({
-  profile,
-  onSignedOut,
-}: {
-  profile: Profile
-  onSignedOut: () => void
-}) {
-  const { pathname } = useLocation()
-  const [signingOut, setSigningOut] = useState(false)
-  const [error, setError] = useState('')
-  const needsSetup = profile.hasCompletedOnboarding === false
-  const initials = profile.displayName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('')
-  const page = needsSetup
-    ? 'Course Setup'
-    : navigation.find(({ path }) => path && (pathname === path || pathname.startsWith(`${path}/`)))?.label
-
-  async function signOut() {
-    setSigningOut(true)
-    setError('')
-    try {
-      await request<void>('/auth/sign-out', { method: 'POST' })
-      onSignedOut()
-    } catch {
-      setError('Unable to sign out. Try again.')
-      setSigningOut(false)
-    }
-  }
-
-  return (
-    <div className="workspace" data-theme={profile.theme}>
-      <aside className="sidebar">
-        <div className="sidebar-main">
-          <Link className="brand" to={homeFor(profile)}>
-            <span className="brand-mark" aria-hidden="true">C</span>
-            <span><strong>Curriculum Mapping</strong><small>CADT IDT · Group 15</small></span>
-          </Link>
-          {!needsSetup && (
-            <nav aria-label="Workspace Menu">
-              <div className="menu-label">Workspace Menu</div>
-              {navigation
-                .filter((item) => !item.coordinator || profile.role === 'PROGRAM_COORDINATOR')
-                .map(({ path, label, icon: Icon }) => path ? (
-                  <NavLink key={path} className="nav-item" to={path}>
-                    <Icon size={16} aria-hidden="true" /> {label}
-                  </NavLink>
-                ) : (
-                  <span className="nav-item nav-disabled" key={label} role="link" aria-disabled="true"
-                    aria-label="Mapper, Coming later" title="Coming later">
-                    <Icon size={16} aria-hidden="true" /> {label}
-                  </span>
-                ))}
-            </nav>
-          )}
-        </div>
-        <footer className="sidebar-footer">
-          <div className="account-summary">
-            <span className="avatar" aria-hidden="true">{initials}</span>
-            <div>
-              <strong>{profile.displayName}</strong>
-              <small>{profile.role === 'LECTURER' ? 'Lecturer' : 'Program Coordinator'}</small>
-            </div>
-            <button type="button" className="sign-out" onClick={signOut} disabled={signingOut}
-              aria-label="Sign out" title="Sign out">
-              <LogOut size={16} aria-hidden="true" />
-            </button>
-          </div>
-          {error && <p className="sidebar-error" role="alert">{error}</p>}
-        </footer>
-      </aside>
-      <div className="workspace-content">
-        <header className="workspace-header">
-          <span>Workspace</span>
-          {page && <><span aria-hidden="true">/</span><h1>{page}</h1></>}
-        </header>
-        <main className="workspace-page">
-          <Outlet />
-        </main>
+export default function WorkspaceLayout() {
+  const { profile, signOut } = useApp(); const { pathname } = useLocation(); const [open, setOpen] = useState(false); const [pending, setPending] = useState(false)
+  if (!profile) return null
+  const visible = items.filter((item) => !item.coordinator || profile.role === 'PROGRAM_COORDINATOR')
+  const current = pathname.startsWith('/setup') ? 'Course Setup' : visible.find((item) => item.to && (pathname === item.to || pathname.startsWith(`${item.to}/`)))?.label ?? 'Workspace'
+  const initials = profile.displayName.split(/\s+/).map((word) => word[0]).slice(0,2).join('')
+  async function leave() { setPending(true); await signOut() }
+  return <div className="app-shell" data-theme={profile.theme}>
+    <button className="mobile-menu" onClick={() => setOpen(!open)} aria-label="Toggle menu">{open ? <X/> : <Menu/>}</button>
+    <aside className={`sidebar ${open ? 'open' : ''}`}>
+      <div className="sidebar-main">
+        <Link className="brand" to={profile.role === 'PROGRAM_COORDINATOR' ? '/course-overview' : '/course-workspace'} onClick={() => setOpen(false)}><span className="brand-mark">C</span><span><strong>Curriculum Mapping</strong><small>CADT IDT · Group 15</small></span></Link>
+        {!pathname.startsWith('/setup') && <nav aria-label="Workspace menu">{visible.map(({ to, label, icon: Icon, disabled }) => disabled ? <div key={label} className="nav-item disabled" aria-disabled="true" title="Coming later"><Icon/><span>{label}<small>Coming later</small></span></div> : <NavLink key={to} to={to!} className="nav-item" onClick={() => setOpen(false)}><Icon/><span>{label}</span></NavLink>)}</nav>}
+        <div className="scope-card"><Workflow size={16}/><div><strong>Phase 1 workspace</strong><p>CLO extraction and review active. Mapping arrives later.</p></div></div>
       </div>
-    </div>
-  )
+      <footer className="sidebar-footer"><span className="avatar">{initials}</span><div><strong>{profile.displayName}</strong><small>{profile.role === 'LECTURER' ? 'Lecturer' : 'Program Coordinator'}</small></div><button onClick={leave} disabled={pending} aria-label="Sign out"><LogOut/></button></footer>
+    </aside>
+    <section className="main-shell"><header className="topbar"><div><span>Workspace</span><b>/</b><strong>{current}</strong></div><div className="top-actions"><span className="period-chip"><CalendarDays/> AY 2026–2027</span><Link className="header-avatar" to="/account" aria-label="Account">{initials}</Link></div></header><main className="page"><Outlet/></main></section>
+  </div>
 }
