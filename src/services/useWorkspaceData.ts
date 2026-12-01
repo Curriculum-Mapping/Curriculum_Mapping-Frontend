@@ -1,24 +1,24 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
-import { WorkspaceError } from './workspaceService'
 
-export function useWorkspaceData<T>(load: () => Promise<T>, invalidateOnChange = true) {
-  const { revision, expireSession } = useApp()
+export function useWorkspaceData<T>(load: (signal: AbortSignal) => Promise<T>, invalidateOnChange = true, dataRevision = 0) {
+  const { revision } = useApp()
   const [attempt, setAttempt] = useState(0)
   const refresh = invalidateOnChange ? revision : 0
   const [result, setResult] = useState<{ load: typeof load; data?: T; error?: string }>()
+
   useEffect(() => {
-    let active = true
-    load().then(
-      (data) => { if (active) setResult({ load, data }) },
+    const controller = new AbortController()
+    load(controller.signal).then(
+      (data) => { if (!controller.signal.aborted) setResult({ load, data }) },
       (failure: unknown) => {
-        if (!active) return
-        if (failure instanceof WorkspaceError && failure.code === 'UNAUTHENTICATED') expireSession()
-        else setResult({ load, error: failure instanceof Error ? failure.message : 'Could not load workspace data.' })
+        if (!controller.signal.aborted && !(failure instanceof DOMException && failure.name === 'AbortError')) {
+          setResult({ load, error: failure instanceof Error ? failure.message : 'Could not load workspace data.' })
+        }
       },
     )
-    return () => { active = false }
-  }, [load, refresh, attempt, expireSession])
+    return () => controller.abort()
+  }, [load, refresh, dataRevision, attempt])
 
   return {
     data: result?.load === load ? result.data : undefined,

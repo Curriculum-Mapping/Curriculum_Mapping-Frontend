@@ -1,0 +1,155 @@
+import { request } from '../features/auth/api'
+import type { AcademicPeriod, ActivityRecord, CloItem, ConfirmedSet, Course, CourseSummary, Draft, ExtractionRun,
+  Profile, Syllabus } from '../types/domain'
+import { downloadFile } from '../utils/downloads'
+import { WorkspaceError } from './workspaceService'
+import type { CourseOverview, CourseSelection, HistoryVersion, Page, WorkspaceService } from './workspaceService'
+
+type PeriodDto = Omit<AcademicPeriod, 'academicYear' | 'academicYearId'> & {
+  academicYear: { id: string; label: string }
+}
+type CourseDto = Omit<CourseSummary, 'period'> & { academicPeriod: PeriodDto }
+type SyllabusDto = {
+  id: string; originalFilename: string; versionNumber: number; createdAt: string; mimeType: string
+  preparationStatus: Syllabus['preparationStatus']; uploadedByName?: string
+}
+type DraftDto = { items: CloItem[]; revision: number; updatedAt: string; updatedByName?: string; sourceExtractionId: string | null }
+type DetailDto = CourseDto & {
+  currentSyllabus: SyllabusDto | null; draft: DraftDto | null; reviewRevision: number
+  latestConfirmedCloSet: ConfirmedSet | null; latestExtraction: ExtractionRun | null
+}
+type HistoryDto = { currentSyllabusId: string | null; syllabusVersions: Array<SyllabusDto & {
+  draft: DraftDto | null; reviewRevision: number; confirmedCloSets: HistoryVersion['confirmedSets']
+  extractionRuns: HistoryVersion['extractionRuns']
+}> }
+type ActivityDto = {
+  id: string; actor: { displayName: string; email: string }; targetId: string | null
+  course: Pick<CourseDto, 'id' | 'code' | 'title' | 'academicPeriod'>
+  actionType: ActivityRecord['type']; occurredAt: string
+}
+
+function period({ id, academicYear, studyYear, term }: PeriodDto): AcademicPeriod {
+  return { id, academicYearId: academicYear.id, academicYear: academicYear.label, studyYear, term }
+}
+
+function summary({ academicPeriod, ...course }: CourseDto): CourseSummary {
+  return { ...course, period: period(academicPeriod) }
+}
+
+function syllabus(dto: SyllabusDto): Syllabus {
+  return {
+    id: dto.id, fileName: dto.originalFilename, version: dto.versionNumber, uploadedAt: dto.createdAt,
+    uploadedBy: dto.uploadedByName, preparationStatus: dto.preparationStatus,
+    type: dto.mimeType === 'application/pdf' ? 'PDF' : 'DOCX',
+  }
+}
+
+function draft(value: DraftDto | null, version: number): Draft | undefined {
+  if (!value) return undefined
+  const { items, revision, updatedAt, updatedByName, sourceExtractionId } = value
+  return { items, revision, savedAt: updatedAt, updatedByName, sourceExtractionId, syllabusVersion: version,
+    outcomes: items.map(({ statement }) => statement) }
+}
+
+function detail(dto: DetailDto): Course {
+  const current = dto.currentSyllabus ? syllabus(dto.currentSyllabus) : undefined
+  const latestConfirmedSet = dto.latestConfirmedCloSet ?? undefined
+  return { ...summary(dto), syllabus: current, draft: current ? draft(dto.draft, current.version) : undefined,
+    reviewRevision: dto.reviewRevision, latestConfirmedSet, latestExtraction: dto.latestExtraction ?? undefined,
+    confirmedOutcomes: latestConfirmedSet?.items.map(({ statement }) => statement) ?? [] }
+}
+
+function query(values: object) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(values)) if (value !== undefined && value !== '') params.set(key, String(value))
+  return params.toString()
+}
+
+function json(method: string, body: object): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+}
+
+const id = encodeURIComponent
+
+async function file(response: Response) {
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
+  let filename = /filename="([^"]+)"/i.exec(disposition)?.[1]
+  if (encoded) {
+    try { filename = decodeURIComponent(encoded) } catch { /* use the regular filename */ }
+  }
+  return { blob: await response.blob(), filename }
+}
+
+export const httpApi: WorkspaceService = {
+  async session(signal) {
+    try {
+      return await request<Profile>('/auth/me', { signal })
+    } catch (error) {
+      if (error instanceof WorkspaceError && error.status === 401) return null
+      throw error
+    }
+  },
+  signIn: (email, password) => request('/auth/sign-in', json('POST', { email, password })),
+  signOut: () => request<void>('/auth/sign-out', { method: 'POST' }),
+  async academicPeriods(signal) {
+    return (await request<PeriodDto[]>('/academic-periods', { signal })).map(period)
+  },
+  async courseOptions(academicPeriodId, signal) {
+    const options = await request<Array<Pick<CourseDto, 'id' | 'code' | 'title' | 'academicPeriod'>>>(
+      `/course-options?${query({ academicPeriodId })}`, { signal })
+    return options.map(({ id, code, title, academicPeriod }) => ({ id, code, title, period: period(academicPeriod) }))
+  },
+  selections: (signal) => request<CourseSelection>('/lecturers/me/courses', { signal }),
+  saveSelections: (courseIds) => request<CourseSelection>('/lecturers/me/courses', json('PUT', { courseIds })),
+  async listCourses(filters, signal) {
+    const page = await request<Page<CourseDto>>(`/courses?${query(filters)}`, { signal })
+    return { ...page, items: page.items.map(summary) }
+  },
+  overview: (filters, signal) => request<CourseOverview>(`/courses/overview?${query(filters)}`, { signal }),
+  async courseDetail(courseId, signal) {
+    return detail(await request<DetailDto>(`/courses/${id(courseId)}`, { signal }))
+  },
+  async courseHistory(courseId, signal) {
+    const history = await request<HistoryDto>(`/courses/${id(courseId)}/history`, { signal })
+    return history.syllabusVersions.map((version) => ({
+      syllabus: syllabus(version), reviewRevision: version.reviewRevision,
+      draft: draft(version.draft, version.versionNumber), confirmedSets: version.confirmedCloSets,
+      extractionRuns: version.extractionRuns,
+    }))
+  },
+  confirmedSet: (setId, signal) => request<ConfirmedSet>(`/clo-sets/${id(setId)}`, { signal }),
+  async listActivities(filters, signal) {
+    const page = await request<Page<ActivityDto>>(`/activities?${query(filters)}`, { signal })
+    return { ...page, items: page.items.map((event) => ({
+      id: event.id, actor: event.actor.displayName, actorEmail: event.actor.email, targetId: event.targetId ?? undefined,
+      type: event.actionType, action: '', courseId: event.course.id, courseCode: event.course.code,
+      courseTitle: event.course.title, period: period(event.course.academicPeriod), occurredAt: event.occurredAt,
+    })) }
+  },
+  saveTheme: (theme) => request('/auth/me/preferences', json('PATCH', { theme })),
+  async createCourse(input) {
+    return summary(await request<CourseDto>('/courses', json('POST', input)))
+  },
+  async updateCourse(courseId, input) {
+    return summary(await request<CourseDto>(`/courses/${id(courseId)}`, json('PATCH', input)))
+  },
+  async upload(courseId, source) {
+    const body = new FormData()
+    body.set('file', source)
+    return syllabus(await request<SyllabusDto>(`/courses/${id(courseId)}/syllabi`, { method: 'POST', body }))
+  },
+  syllabusFile: (syllabusId, variant, signal) => request(`/syllabi/${id(syllabusId)}/file?${query({ variant })}`, { signal }, file),
+  queueExtraction: (syllabusId, key) => request(`/syllabi/${id(syllabusId)}/extractions`, {
+    method: 'POST', headers: { 'Idempotency-Key': key },
+  }),
+  extraction: (runId, signal) => request(`/extractions/${id(runId)}`, { signal }),
+  saveReview: (syllabusId, input, confirm) => request(
+    `/syllabi/${id(syllabusId)}/${confirm ? 'confirm' : 'draft'}`, json(confirm ? 'POST' : 'PUT', input)),
+  cancelConfirmation: (setId, expectedRevision) => request(
+    `/clo-sets/${id(setId)}/cancel-confirmation`, json('POST', { expectedRevision })),
+  async exportConfirmed(setId, format) {
+    const attachment = await request(`/clo-sets/${id(setId)}/export?${query({ format })}`, undefined, file)
+    downloadFile(attachment.blob, attachment.filename ?? `clos-${setId}.${format}`)
+  },
+}

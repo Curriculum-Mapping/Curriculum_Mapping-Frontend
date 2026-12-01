@@ -1,10 +1,11 @@
 import { coordinatorFixture, databaseLecturerFixture, extractionFallback, lecturerFixture, newLecturerFixture, seedActivities, seedCourses } from '../mocks/data'
 import { academicPeriods } from '../mocks/academicPeriods'
-import type { ActivityRecord, ActivityType, CloItem, Course, CourseInput, CourseMetadata, CourseSummary, ExtractionRun, Profile, ReviewInput, Theme } from '../types/domain'
+import type { ActivityRecord, ActivityType, CloItem, Course, CourseInput, CourseMetadata, CourseSummary, ExtractionRun, ReviewInput, Theme } from '../types/domain'
+import type { FixtureProfile } from '../mocks/data'
 import { summarizeCourses } from '../utils/courses'
 import { downloadConfirmedClos } from '../utils/downloads'
 import { WorkspaceError } from './workspaceService'
-import type { ActivityQuery, CourseQuery, WorkspaceService } from './workspaceService'
+import type { ActivityQuery, CourseQuery } from './workspaceService'
 
 const SESSION_KEY = 'cms_mock_session'
 const DATA_KEY = 'cms_mock_data_v2'
@@ -13,7 +14,7 @@ const syllabusFiles = new Map<string, File>()
 interface Store {
   courses: Course[]
   activities: ActivityRecord[]
-  profiles: Profile[]
+  profiles: FixtureProfile[]
   extractionKeys?: Record<string, string>
 }
 
@@ -361,4 +362,4 @@ export const mockApi = {
     }
     throw new WorkspaceError('NOT_FOUND', 'Confirmed outcome set not found.')
   },
-} satisfies WorkspaceService
+}

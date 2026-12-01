@@ -3,6 +3,7 @@ import { AppProvider, useApp } from './context/AppContext'
 import AccountPage from './features/account/AccountPage'
 import ActivitiesPage from './features/activities/ActivitiesPage'
 import SignIn from './features/auth/SignInPage'
+import LecturerSetupPage from './features/courses/pages/LecturerSetupPage'
 import CourseDetailPage from './features/courses/pages/CourseDetailPage'
 import CoursesOverviewPage from './features/courses/pages/CoursesOverviewPage'
 import WorkspaceDirectoryPage from './features/courses/pages/WorkspaceDirectoryPage'
@@ -10,8 +11,11 @@ import Extractor from './features/extractor/ExtractorPage'
 import WorkspaceLayout from './layout/WorkspaceLayout'
 
 function AppRoutes() {
-  const { profile, loading } = useApp()
+  const { profile, loading, sessionError, retrySession } = useApp()
 
+  if (profile === undefined && sessionError) {
+    return <main className="loading-screen"><p role="alert">{sessionError}</p><button className="button secondary" onClick={retrySession}>Try again</button></main>
+  }
   if (loading || profile === undefined) {
     return <main className="loading-screen"><span className="brand-mark">C</span><p>Preparing your academic workspace…</p></main>
   }
@@ -21,17 +25,21 @@ function AppRoutes() {
   }
 
   const coordinator = profile.role === 'PROGRAM_COORDINATOR'
-  const home = coordinator ? '/course-overview' : '/extractor'
+  const needsSetup = !coordinator && profile.hasCompletedOnboarding === false
+  const home = coordinator ? '/course-overview' : needsSetup ? '/setup/courses' : '/course-workspace'
 
   return (
     <Routes>
-      <Route element={<WorkspaceLayout />}>
-        <Route path="/extractor" element={<Extractor />} />
-        <Route path="/course-overview" element={<CoursesOverviewPage />} />
-        <Route path="/course-workspace" element={<WorkspaceDirectoryPage />} />
-        <Route path="/course-workspace/:courseId" element={<CourseDetailPage />} />
+      <Route element={<WorkspaceLayout key={profile.id} />}>
         <Route path="/account" element={<AccountPage />} />
-        {coordinator && <Route path="/activities" element={<ActivitiesPage />} />}
+        {needsSetup ? <Route path="/setup/courses" element={<LecturerSetupPage />} /> : <>
+          <Route path="/extractor" element={<Extractor />} />
+          {coordinator && <Route path="/course-overview" element={<CoursesOverviewPage />} />}
+          <Route path="/course-workspace" element={<WorkspaceDirectoryPage />} />
+          <Route path="/course-workspace/:courseId" element={<CourseDetailPage />} />
+          {coordinator ? <Route path="/activities" element={<ActivitiesPage />} />
+            : <Route path="/manage-courses" element={<LecturerSetupPage manage />} />}
+        </>}
         <Route path="*" element={<Navigate to={home} replace />} />
       </Route>
     </Routes>

@@ -19,7 +19,7 @@ export function SyllabusPanel({ syllabus, busy, page, onPage, onBrowse, onDrop }
   const [downloadError, setDownloadError] = useState('')
   const id = syllabus?.id
   const ready = syllabus?.preparationStatus === 'READY'
-  const loadPreview = useCallback(() => id && ready ? api.syllabusFile(id, 'preview') : Promise.resolve(null), [id, ready])
+  const loadPreview = useCallback((signal: AbortSignal) => id && ready ? api.syllabusFile(id, 'preview', signal) : Promise.resolve(null), [id, ready])
   const preview = useWorkspaceData(loadPreview, false)
   const opening = ready && preview.data === undefined && !preview.error
 
@@ -29,8 +29,7 @@ export function SyllabusPanel({ syllabus, busy, page, onPage, onBrowse, onDrop }
     setDownloadError('')
     try {
       const file = await api.syllabusFile(syllabus.id, 'original')
-      if (file) downloadFile(file, syllabus.fileName)
-      else setDownloadError('The original file is unavailable in this tab.')
+      downloadFile(file.blob, file.filename ?? syllabus.fileName)
     } catch (failure) {
       setDownloadError(failure instanceof Error ? failure.message : 'Could not download the original.')
     } finally {
@@ -51,7 +50,7 @@ export function SyllabusPanel({ syllabus, busy, page, onPage, onBrowse, onDrop }
       </div>
       {downloadError && <p className="extractor-download-error" role="alert">{downloadError}</p>}
       {syllabus ? (
-        preview.data ? <PdfPreview key={syllabus.id} file={preview.data} requestedPage={page} onPage={onPage} /> : (
+        preview.data ? <PdfPreview key={syllabus.id} file={preview.data.blob} requestedPage={page} onPage={onPage} /> : (
           <div className="extractor-panel-empty">
             <span className="extractor-empty-icon"><FileText size={25} aria-hidden="true" /></span>
             <strong>{syllabus.preparationStatus === 'PENDING' ? 'Preparing PDF preview' : opening ? 'Opening PDF preview…' : 'Preview unavailable'}</strong>
@@ -145,7 +144,7 @@ export function ReviewPanel({ items, busy, conflict, dirty, hasDraft, onAdd, onE
         {dirty && <button type="button" className="extractor-button extractor-button--quiet" disabled={busy} onClick={onDiscard}>Discard changes</button>}
         <div className="extractor-save-actions">
           <button type="button" className="extractor-button" disabled={busy || conflict || (hasDraft && !dirty)} onClick={onSave}><Save size={15} aria-hidden="true" /> Save draft</button>
-          <button type="button" className="extractor-button extractor-button--confirm" disabled={busy || conflict || !items.some(({ statement }) => statement.trim())}
+          <button type="button" className="extractor-button extractor-button--confirm" disabled={busy || conflict || !items.length || items.some(({ statement }) => !statement.trim())}
             onClick={onConfirm}><Check size={16} aria-hidden="true" /> Confirm outcomes</button>
         </div>
       </div>

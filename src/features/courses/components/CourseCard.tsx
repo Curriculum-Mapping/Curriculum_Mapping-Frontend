@@ -22,7 +22,7 @@ export default function CourseCard({ course }: { course: CourseSummary }) {
         <div><dt><ListChecks />Confirmed CLOs</dt><dd>{course.confirmedCloCount}</dd></div>
       </dl>
       <footer>
-        <span>{course.status === 'NO_SYLLABUS' ? 'No syllabus uploaded' : 'Syllabus available'}</span>
+        <span>{course.status === 'NO_SYLLABUS' ? 'No syllabus uploaded' : course.preparationStatus === 'PENDING' ? 'Preparing syllabus preview' : course.preparationStatus === 'FAILED' ? 'Syllabus preparation failed' : 'Syllabus available'}</span>
         <Link to={`/course-workspace/${course.id}`} aria-label={`Open ${course.code} workspace`}>Open workspace</Link>
       </footer>
     </article>

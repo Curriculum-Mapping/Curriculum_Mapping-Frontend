@@ -35,7 +35,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   onGuardChange: (id: string, dirty: boolean, busy: boolean) => void
   onReload: () => void
 }) {
-  const { profile, invalidate, expireSession } = useApp()
+  const { profile, invalidate } = useApp()
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
   const queueKey = useRef<{ syllabusId: string; key: string } | null>(null)
@@ -80,12 +80,12 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
 
   useEffect(() => {
     if (!jobId) return
-    let current = true
+    const controller = new AbortController()
     let timer: number | undefined
     async function poll(id: string) {
       try {
-        const next = await api.extraction(id)
-        if (!current) return
+        const next = await api.extraction(id, controller.signal)
+        if (controller.signal.aborted) return
         setJob(next)
         if (next.preparationStatus) {
           const status = next.preparationStatus
@@ -104,15 +104,12 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
           setSource(next.id)
         }
       } catch (failure) {
-        if (current) {
-          if (failure instanceof WorkspaceError && failure.code === 'UNAUTHENTICATED') expireSession()
-          else setPollError(message(failure))
-        }
+        if (!controller.signal.aborted) setPollError(message(failure))
       }
     }
     void poll(jobId)
-    return () => { current = false; window.clearTimeout(timer) }
-  }, [jobId, pollAttempt, expireSession])
+    return () => { controller.abort(); window.clearTimeout(timer) }
+  }, [jobId, pollAttempt])
 
   async function run(label: string, operation: () => Promise<void>) {
     setAction(label)
@@ -121,10 +118,6 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
     try {
       await operation()
     } catch (failure) {
-      if (failure instanceof WorkspaceError && failure.code === 'UNAUTHENTICATED') {
-        expireSession()
-        return
-      }
       setError(message(failure))
       if (failure instanceof WorkspaceError && ['REVIEW_CONFLICT', 'SYLLABUS_SUPERSEDED'].includes(failure.code)) setConflict(true)
     } finally {
@@ -296,7 +289,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
           })}
           onSave={() => void run('Saving draft…', () => save(false))}
           onConfirm={() => setDialog({
-            title: 'Confirm the reviewed outcomes?', text: 'The nonblank outcomes will be saved as a confirmed version for this syllabus.', label: 'Confirm outcomes',
+            title: 'Confirm the reviewed outcomes?', text: 'The reviewed outcomes will be saved as a confirmed version for this syllabus.', label: 'Confirm outcomes',
             proceed: () => void run('Confirming outcomes…', () => save(true)),
           })}
         />}

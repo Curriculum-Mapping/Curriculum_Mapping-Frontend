@@ -29,6 +29,7 @@ export function summarizeCourses(courses: CourseSummary[]): CourseOverview {
     withSyllabus: courses.length - byStatus.NO_SYLLABUS,
     withConfirmedClos: byStatus.CONFIRMED,
     confirmedCloCount,
+    distinctTermCount: new Set(courses.map(({ period }) => period.term)).size,
     byStatus,
   }
 }

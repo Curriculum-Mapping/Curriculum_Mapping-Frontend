@@ -479,7 +479,7 @@ svg {
 }
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
 }
 .metric-card {
@@ -1336,9 +1336,14 @@ svg {
   .sidebar {
     transform: translateX(-100%);
     transition: 0.2s;
+    visibility: hidden;
   }
   .sidebar.open {
     transform: none;
+    visibility: visible;
+  }
+  .sidebar-main {
+    padding-top: 62px;
   }
   .main-shell {
     margin-left: 0;

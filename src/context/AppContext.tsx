@@ -1,7 +1,9 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { onSessionExpired, sessionChanged, sessionVersion } from '../features/auth/api'
 import { api } from '../services/api'
+import type { CourseSelection } from '../services/workspaceService'
 import type { AcademicPeriod, Profile } from '../types/domain'
 
 interface AppState {
@@ -9,9 +11,12 @@ interface AppState {
   periods: AcademicPeriod[]
   loading: boolean
   sessionError: string
+  periodError: string
+  retrySession: () => void
+  retryPeriods: () => void
   revision: number
   invalidate: () => void
-  expireSession: () => void
+  selectionSaved: (selection: CourseSelection) => void
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
   saveTheme: (theme: Profile['theme']) => Promise<void>
@@ -19,65 +24,89 @@ interface AppState {
 
 const AppContext = createContext<AppState | null>(null)
 
+const msg = (failure: unknown, fallback: string) => failure instanceof Error ? failure.message : fallback
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null | undefined>()
   const [periods, setPeriods] = useState<AcademicPeriod[]>([])
   const [sessionError, setSessionError] = useState('')
+  const [periodError, setPeriodError] = useState('')
   const [revision, setRevision] = useState(0)
-  const expireSession = useCallback(() => {
-    setSessionError('Your session expired. Sign in to continue.')
+  const [sessionAttempt, setSessionAttempt] = useState(0)
+  const [periodAttempt, setPeriodAttempt] = useState(0)
+  const accountId = profile?.id
+
+  const clearSession = useCallback(() => {
+    sessionChanged()
     setProfile(null)
     setPeriods([])
+    setPeriodError('')
   }, [])
+
+  const expireSession = useCallback(() => {
+    clearSession()
+    setSessionError('Your session expired. Sign in to continue.')
+  }, [clearSession])
+
+  useEffect(() => onSessionExpired(expireSession), [expireSession])
 
   useEffect(() => {
-    let active = true
-    async function restore() {
-      try {
-        const session = await api.session()
-        const catalog = session ? await api.academicPeriods() : []
-        if (active) {
-          setPeriods(catalog)
-          setProfile(session)
-        }
-      } catch (failure) {
-        if (active) {
-          setSessionError(failure instanceof Error ? failure.message : 'Could not restore your session.')
-          setProfile(null)
-        }
+    const controller = new AbortController()
+    api.session(controller.signal).then((session) => {
+      if (!controller.signal.aborted) setProfile(session)
+    }).catch((failure: unknown) => {
+      if (!controller.signal.aborted) setSessionError(msg(failure, 'Could not restore your session.'))
+    })
+    return () => controller.abort()
+  }, [sessionAttempt])
+
+  useEffect(() => {
+    if (!accountId) return
+    const controller = new AbortController()
+    api.academicPeriods(controller.signal).then((calendar) => {
+      if (!controller.signal.aborted) setPeriods(calendar)
+    }).catch((failure: unknown) => {
+      if (!controller.signal.aborted && !(failure instanceof DOMException && failure.name === 'AbortError')) {
+        setPeriodError(msg(failure, 'Could not load academic periods.'))
       }
-    }
-    void restore()
-    return () => { active = false }
-  }, [])
+    })
+    return () => controller.abort()
+  }, [accountId, periodAttempt])
+
+  const invalidate = useCallback(() => setRevision((previous) => previous + 1), [])
 
   const value: AppState = {
-    profile,
-    periods,
-    loading: profile === undefined,
-    sessionError,
-    revision,
-    invalidate: () => setRevision((value) => value + 1),
-    expireSession,
+    profile, periods, loading: profile === undefined, sessionError, periodError, revision, invalidate,
+    retrySession: () => { setSessionError(''); setSessionAttempt((value) => value + 1) },
+    retryPeriods: () => { setPeriodError(''); setPeriodAttempt((value) => value + 1) },
+    selectionSaved: ({ hasCompletedOnboarding }) => {
+      setProfile((current) => current?.role === 'LECTURER' ? { ...current, hasCompletedOnboarding } : current)
+      invalidate()
+    },
     signIn: async (email, password) => {
       const next = await api.signIn(email, password)
-      setPeriods(await api.academicPeriods())
+      sessionChanged()
+      setPeriods([])
+      setPeriodError('')
       setSessionError('')
       setProfile(next)
     },
     signOut: async () => {
       await api.signOut()
-      setProfile(null)
-      setPeriods([])
+      clearSession()
+      setSessionError('')
     },
     saveTheme: async (theme) => {
-      const previous = profile
+      const previous = profile?.theme
+      const version = sessionVersion()
       setProfile((current) => current && { ...current, theme })
       try {
         const saved = await api.saveTheme(theme)
-        setProfile((current) => current && { ...current, theme: saved.theme })
+        if (version === sessionVersion()) setProfile((current) => current && { ...current, theme: saved.theme })
       } catch (failure) {
-        setProfile(previous)
+        if (previous && version === sessionVersion()) {
+          setProfile((current) => current?.theme === theme ? { ...current, theme: previous } : current)
+        }
         throw failure
       }
     },

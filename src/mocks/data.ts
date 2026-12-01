@@ -1,23 +1,24 @@
 import type { ActivityRecord, Course, Profile } from '../types/domain'
+export type FixtureProfile = Profile & { courseIds: string[] }
 
-export const coordinatorFixture: Profile = {
+export const coordinatorFixture: FixtureProfile = {
   id: 'user-coordinator', displayName: 'Vitou Porleak', email: 'coordinator@cadt.edu.kh',
   role: 'PROGRAM_COORDINATOR', program: { id: 'idt', code: 'IDT', name: 'Institute of Digital Technology' },
   theme: 'light', hasCompletedOnboarding: null, courseIds: [],
 }
 
-export const lecturerFixture: Profile = {
+export const lecturerFixture: FixtureProfile = {
   id: 'user-lecturer', displayName: 'Dara Vann', email: 'lecturer@cadt.edu.kh',
   role: 'LECTURER', program: { id: 'idt', code: 'IDT', name: 'Institute of Digital Technology' },
   theme: 'light', hasCompletedOnboarding: true, courseIds: ['ay26-cs214', 'ay26-cs225', 'ay25-cs214'],
 }
 
-export const newLecturerFixture: Profile = {
+export const newLecturerFixture: FixtureProfile = {
   ...lecturerFixture, id: 'user-new-lecturer', displayName: 'Sokha Meas', email: 'new.lecturer@cadt.edu.kh',
   hasCompletedOnboarding: false, courseIds: [],
 }
 
-export const databaseLecturerFixture: Profile = {
+export const databaseLecturerFixture: FixtureProfile = {
   ...lecturerFixture,
   id: 'user-lecturer-database',
   displayName: 'Yan Sovanpisoth',

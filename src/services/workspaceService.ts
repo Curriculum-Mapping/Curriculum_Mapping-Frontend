@@ -1,5 +1,5 @@
 import type {
-  AcademicPeriod, ActivityRecord, ActivityType, Course, CourseInput, CourseMetadata,
+  AcademicPeriod, ActivityRecord, ActivityType, ConfirmedSet, Course, CourseInput, CourseMetadata,
   CourseStatus, CourseSummary, ExtractionRun, Profile, ReviewInput, Syllabus, SyllabusHistory, Theme,
 } from '../types/domain'
 
@@ -27,6 +27,7 @@ export interface CourseOverview {
   withSyllabus: number
   withConfirmedClos: number
   confirmedCloCount: number
+  distinctTermCount: number
   byStatus: Record<CourseStatus, number>
 }
 
@@ -40,35 +41,48 @@ export interface ActivityQuery extends PaginationQuery {
 
 export type CourseOption = Pick<Course, 'id' | 'code' | 'title' | 'period'>
 export type HistoryVersion = Omit<SyllabusHistory, 'confirmedSets' | 'extractionRuns'> & {
-  confirmedSets: Array<{ id: string; versionNumber: number; confirmedCloCount: number }>
-  extractionRuns: Array<Pick<ExtractionRun, 'id' | 'status' | 'createdAt'>>
+  confirmedSets: Array<Pick<ConfirmedSet, 'id' | 'versionNumber' | 'confirmedAt' | 'confirmedByName' | 'cancelledAt' | 'cancelledByName' | 'isActive'> & { confirmedCloCount: number }>
+  extractionRuns: Array<Pick<ExtractionRun, 'id' | 'status' | 'createdAt' | 'requestedByName'>>
 }
 
 export class WorkspaceError extends Error {
   readonly code: string
-  constructor(code: string, message: string) {
-    super(message)
+  readonly status?: number
+
+  constructor(code: string, message: string, status?: number, cause?: unknown) {
+    super(message, { cause })
     this.code = code
+    this.status = status
   }
 }
 
+export interface CourseSelection {
+  courseIds: string[]
+  hasCompletedOnboarding: boolean
+}
+
 export interface WorkspaceService {
-  session(): Promise<Profile | null>
+  session(signal?: AbortSignal): Promise<Profile | null>
   signIn(email: string, password: string): Promise<Profile>
   signOut(): Promise<void>
-  academicPeriods(): Promise<AcademicPeriod[]>
-  listCourses(query: CourseQuery & PaginationQuery): Promise<Page<CourseSummary>>
-  overview(query: CourseQuery): Promise<CourseOverview>
-  courseDetail(courseId: string): Promise<Course>
-  courseHistory(courseId: string): Promise<HistoryVersion[]>
-  listActivities(query: ActivityQuery): Promise<Page<ActivityRecord>>
+  academicPeriods(signal?: AbortSignal): Promise<AcademicPeriod[]>
+  courseOptions(periodId: string, signal?: AbortSignal): Promise<CourseOption[]>
+  selections(signal?: AbortSignal): Promise<CourseSelection>
+  saveSelections(courseIds: string[]): Promise<CourseSelection>
+  confirmedSet(id: string, signal?: AbortSignal): Promise<ConfirmedSet>
+  listCourses(query: CourseQuery & PaginationQuery, signal?: AbortSignal): Promise<Page<CourseSummary>>
+  overview(query: CourseQuery, signal?: AbortSignal): Promise<CourseOverview>
+  courseDetail(courseId: string, signal?: AbortSignal): Promise<Course>
+  courseHistory(courseId: string, signal?: AbortSignal): Promise<HistoryVersion[]>
+  listActivities(query: ActivityQuery, signal?: AbortSignal): Promise<Page<ActivityRecord>>
   saveTheme(theme: Theme): Promise<{ theme: Theme }>
   createCourse(input: CourseInput): Promise<CourseSummary>
   updateCourse(courseId: string, input: Partial<CourseMetadata>): Promise<CourseSummary>
   upload(courseId: string, file: File): Promise<Syllabus>
-  syllabusFile(syllabusId: string, variant: 'preview' | 'original'): Promise<Blob | null>
+  syllabusFile(syllabusId: string, variant: 'preview' | 'original', signal?: AbortSignal): Promise<{ blob: Blob; filename?: string }>
   queueExtraction(syllabusId: string, idempotencyKey: string): Promise<Pick<ExtractionRun, 'id' | 'status'>>
-  extraction(extractionId: string): Promise<ExtractionRun>
+  extraction(extractionId: string, signal?: AbortSignal): Promise<ExtractionRun>
   saveReview(syllabusId: string, input: ReviewInput, confirm: boolean): Promise<{ revision: number }>
+  cancelConfirmation(setId: string, expectedRevision: number): Promise<{ revision: number }>
   exportConfirmed(confirmedSetId: string, format: 'csv' | 'json'): Promise<void>
 }

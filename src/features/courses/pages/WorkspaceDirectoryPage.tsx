@@ -1,6 +1,6 @@
 import { BadgeCheck, BookOpenCheck, CircleAlert, FolderOpen } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { EmptyState, PageHeader, Pagination } from '../../../components/ui'
 import { useApp } from '../../../context/AppContext'
 import { api } from '../../../services/api'
@@ -14,24 +14,34 @@ export default function WorkspaceDirectoryPage() {
   const pageSize = 9
   const { profile } = useApp()
   const lecturer = profile?.role === 'LECTURER'
-  const awaitingAccess = lecturer && profile.hasCompletedOnboarding === false
+  const [search] = useSearchParams()
   const [filters, setFilters] = useState(emptyFilters)
   const [page, setPage] = useState(1)
-  const load = useCallback(() => awaitingAccess
-    ? Promise.resolve({ items: [], total: 0, page, pageSize })
-    : api.listCourses({ ...courseQuery(filters), page, pageSize }), [awaitingAccess, filters, page])
-  const loadSummary = useCallback(async () => {
-    if (awaitingAccess) return { total: 0, confirmed: 0, attention: 0 }
+  const load = useCallback((signal: AbortSignal) => api.listCourses({ ...courseQuery(filters), page, pageSize }, signal), [filters, page])
+  const loadSummary = useCallback(async (signal: AbortSignal) => {
     const count = { page: 1, pageSize: 1 }
     const [all, confirmed, missing, awaiting] = await Promise.all([
-      api.listCourses(count), api.listCourses({ ...count, status: 'CONFIRMED' }),
-      api.listCourses({ ...count, status: 'NO_SYLLABUS' }), api.listCourses({ ...count, status: 'AWAITING_REVIEW' }),
+      api.listCourses(count, signal), api.listCourses({ ...count, status: 'CONFIRMED' }, signal),
+      api.listCourses({ ...count, status: 'NO_SYLLABUS' }, signal), api.listCourses({ ...count, status: 'AWAITING_REVIEW' }, signal),
     ])
     return { total: all.total, confirmed: confirmed.total, attention: missing.total + awaiting.total }
-  }, [awaitingAccess])
+  }, [])
   const { data, error, retry } = useWorkspaceData(load)
   const summary = useWorkspaceData(loadSummary)
   const hasNoCourses = summary.data?.total === 0
+  if (lecturer && page === 1 && data?.total === 1 && data.items.length &&
+      !search.has('browse') && !Object.values(courseQuery(filters)).some(Boolean)) {
+    return <Navigate to={`/course-workspace/${data.items[0].id}`} replace />
+  }
+  if (lecturer && hasNoCourses && data?.total === 0 && !error) {
+    return <section className="course-workspace-page">
+      <PageHeader eyebrow="Course workspace" title="Your course workspaces"
+        description="Select the courses you teach to open their workspaces." />
+      <EmptyState icon={<FolderOpen />} title="No courses assigned"
+        description="Add course offerings in Manage my courses to access their syllabi and learning outcomes."
+        action={<Link className="ui-button ui-button--primary" to="/manage-courses">Manage my courses</Link>} />
+    </section>
+  }
   return (
     <section className="course-workspace-page">
       <PageHeader
@@ -56,11 +66,11 @@ export default function WorkspaceDirectoryPage() {
       ) : (
         <EmptyState
           icon={<FolderOpen />}
-          title={hasNoCourses ? lecturer ? 'No courses assigned' : 'No courses available' : 'No courses match these filters'}
+          title={hasNoCourses ? 'No courses available' : 'No courses match these filters'}
           description={hasNoCourses
-            ? lecturer ? 'Contact your program coordinator if you need access to a course.' : 'Create a course offering to add it to the workspace.'
+            ? 'Create a course offering to add it to the workspace.'
             : 'Clear or adjust the filters to see more course workspaces.'}
-          action={hasNoCourses && !lecturer ? <Link className="button primary" to="/course-overview">Course overview</Link> : undefined}
+          action={hasNoCourses ? <Link className="button primary" to="/course-overview">Course overview</Link> : undefined}
         />
       )}
     </section>

@@ -10,7 +10,6 @@ export interface Profile {
   program: { id: string; code: string; name: string }
   theme: Theme
   hasCompletedOnboarding: boolean | null
-  courseIds: string[]
 }
 
 export interface AcademicPeriod {
@@ -25,7 +24,7 @@ export interface Syllabus {
   id: string
   fileName: string
   version: number
-  uploadedBy: string
+  uploadedBy?: string
   uploadedAt: string
   type: 'PDF' | 'DOCX'
   preparationStatus?: 'PENDING' | 'READY' | 'FAILED'
@@ -41,6 +40,7 @@ export interface Draft {
   outcomes: string[]
   revision: number
   savedAt: string
+  updatedByName?: string
   syllabusVersion: number
   items?: CloItem[]
   sourceExtractionId?: string | null
@@ -59,6 +59,11 @@ export interface ConfirmedSet {
   items: CloItem[]
   sourceExtractionId: string | null
   confirmedAt: string
+  confirmedByName?: string
+  cancelledAt?: string | null
+  cancelledById?: string | null
+  cancelledByName?: string | null
+  isActive?: boolean
 }
 
 export interface ExtractionRun {
@@ -66,6 +71,7 @@ export interface ExtractionRun {
   syllabusId: string
   status: 'QUEUED' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED'
   createdAt: string
+  requestedByName?: string
   preparationStatus?: Syllabus['preparationStatus']
   result?: {
     clos: CloItem[]
@@ -108,9 +114,10 @@ export interface Course {
 
 export type CourseSummary = Pick<Course, 'id' | 'code' | 'title' | 'credits' | 'studyHours' | 'description' | 'period' | 'status' | 'updatedAt'> & {
   confirmedCloCount: number
+  preparationStatus?: Syllabus['preparationStatus'] | null
 }
 
-export type ActivityType = 'COURSE_CREATED' | 'COURSE_UPDATED' | 'SYLLABUS_UPLOADED' | 'EXTRACTION_COMPLETED' | 'RESCAN_COMPLETED' | 'DRAFT_SAVED' | 'CLOS_CONFIRMED' | 'CLOS_EXPORTED'
+export type ActivityType = 'COURSE_CREATED' | 'COURSE_UPDATED' | 'SYLLABUS_UPLOADED' | 'EXTRACTION_COMPLETED' | 'RESCAN_COMPLETED' | 'DRAFT_SAVED' | 'CLOS_CONFIRMED' | 'CLOS_CONFIRMATION_CANCELLED' | 'CLOS_EXPORTED'
 
 export interface ActivityRecord {
   id: string
@@ -123,7 +130,7 @@ export interface ActivityRecord {
   courseCode: string
   courseTitle: string
   period: AcademicPeriod
-  details: string
+  details?: string
   occurredAt: string
 }
 

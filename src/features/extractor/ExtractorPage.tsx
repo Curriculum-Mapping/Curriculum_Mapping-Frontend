@@ -1,11 +1,12 @@
 import { ArrowLeft, BookOpen, FileText, ScanText } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useApp } from '../../context/AppContext'
 import { api, listAllCourses } from '../../services/api'
 import { useWorkspaceData } from '../../services/useWorkspaceData'
 import type { Course } from '../../types/domain'
+import CancelConfirmation from './CancelConfirmation'
 import ConfirmedExports from './ConfirmedExports'
 import { ConfirmDialog, CoursePicker, Notice } from './controls'
 import ExtractorReview from './ExtractorReview'
@@ -16,14 +17,11 @@ export default function Extractor() {
   const { profile } = useApp()
   const [search] = useSearchParams()
   const navigate = useNavigate()
-  const awaitingAccess = profile?.role === 'LECTURER' && profile.hasCompletedOnboarding === false
+  const location = useLocation()
   const [guard, setGuard] = useState({ id: '', dirty: false, busy: false })
   const [switchTo, setSwitchTo] = useState<string | null>(null)
   const onGuardChange = useCallback((id: string, dirty: boolean, busy: boolean) => setGuard({ id, dirty, busy }), [])
-  const load = useCallback(async () => {
-    if (awaitingAccess) return []
-    return listAllCourses()
-  }, [awaitingAccess])
+  const load = useCallback((signal: AbortSignal) => listAllCourses({}, signal), [])
   const { data, error, retry } = useWorkspaceData(load)
 
   const offerings = data ?? []
@@ -48,11 +46,12 @@ export default function Extractor() {
           <div className="extractor-header-icon"><ScanText size={26} aria-hidden="true" /></div>
           <div>
             <h1 id="extractor-title">Syllabus extractor</h1>
-            <p>Preview a syllabus, load sample outcomes, and review them in the demo workspace.</p>
+            <p>Upload a syllabus, extract outcomes, and review them against the source document.</p>
           </div>
         </div>
       </header>
 
+      {!confirmed && selected && location.state?.confirmationReopened && <Notice kind="success">Confirmation cancelled. The outcomes are available in the reopened draft.</Notice>}
       {error ? <Notice kind="error">{error} <button type="button" className="extractor-text-button" onClick={retry}>Try again</button></Notice>
       : !data ? <p role="status">Loading course offerings…</p> : selected ? (
         <SelectedExtractor key={selected.id + ':' + confirmed} courseId={selected.id} confirmed={confirmed}
@@ -67,8 +66,10 @@ export default function Extractor() {
                   <span className="extractor-empty-icon"><BookOpen size={25} aria-hidden="true" /></span>
                   <h2>{offerings.length ? 'Choose a course to get started' : 'No course offerings available'}</h2>
               <p>{offerings.length ? 'Select a course to upload a syllabus or continue a review.'
-                : profile?.role === 'LECTURER' ? 'Contact your program coordinator if you need access to a course.' : 'Create a course offering to use the extractor.'}</p>
-              {offerings.length === 0 && profile?.role === 'PROGRAM_COORDINATOR' && <Link className="extractor-button" to="/course-overview">Course overview</Link>}
+                : profile?.role === 'LECTURER' ? 'Add course offerings from Manage my courses.' : 'Create a course offering to use the extractor.'}</p>
+              {offerings.length === 0 && (profile?.role === 'PROGRAM_COORDINATOR'
+                ? <Link className="extractor-button" to="/course-overview">Course overview</Link>
+                : <Link className="extractor-button" to="/manage-courses">Manage my courses</Link>)}
                 </div>
               </section>
           </>
@@ -88,7 +89,7 @@ function SelectedExtractor({ courseId, confirmed, coursePicker, onGuardChange }:
   courseId: string; confirmed: boolean; coursePicker: ReactNode
   onGuardChange: (id: string, dirty: boolean, busy: boolean) => void
 }) {
-  const load = useCallback(() => api.courseDetail(courseId), [courseId])
+  const load = useCallback((signal: AbortSignal) => api.courseDetail(courseId, signal), [courseId])
   const { data, error, retry } = useWorkspaceData(load)
   const [editorKey, setEditorKey] = useState(0)
   if (error) return <>{coursePicker}<Notice kind="error">{error} <button type="button" className="extractor-text-button" onClick={retry}>Try again</button></Notice></>
@@ -114,6 +115,7 @@ function ConfirmedCloView({ course }: { course: Course }) {
             <div className="extractor-confirmed-actions">
               <p>Version {set.versionNumber} · {set.items.length} outcomes</p>
               <ConfirmedExports setId={set.id} className="extractor-button" />
+              <CancelConfirmation key={set.id} course={course} />
             </div>
             <ol>{set.items.map((item, index) => <li key={index}><strong>{item.label || `CLO ${index + 1}`}</strong><p>{item.statement}</p></li>)}</ol>
           </>

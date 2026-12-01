@@ -15,6 +15,7 @@ const labels: Record<ActivityType, string> = {
   RESCAN_COMPLETED: 'Rescan completed',
   DRAFT_SAVED: 'Draft saved',
   CLOS_CONFIRMED: 'CLO confirmation',
+  CLOS_CONFIRMATION_CANCELLED: 'CLO confirmation cancelled',
   CLOS_EXPORTED: 'Export',
 }
 
@@ -29,10 +30,10 @@ export default function ActivitiesPage() {
   const [to, setTo] = useState('')
 
   const [page, setPage] = useState(1)
-  const load = useCallback(() => api.listActivities({
+  const load = useCallback((signal: AbortSignal) => api.listActivities({
     page, pageSize: 20, searchBy: mode, q: query.trim() || undefined, actionType: type || undefined,
     from: from || undefined, to: to || undefined,
-  }), [page, mode, query, type, from, to])
+  }, signal), [page, mode, query, type, from, to])
   const { data, error, retry } = useWorkspaceData(load)
 
   return (
@@ -67,16 +68,16 @@ export default function ActivitiesPage() {
               <span className="activity-avatar">{item.actor.split(/\s+/).map((word) => word[0]).slice(0, 2).join('')}</span>
               <div className="activity-content">
                 <div className="activity-line">
-                  <strong>{item.actor}</strong><span>performed</span><b>{item.action}</b>
+                  <strong title={item.actorEmail}>{item.actor}</strong>
                   <em className={`activity-type type-${item.type.toLowerCase()}`}>{labels[item.type]}</em>
                 </div>
                 <Link to={`/course-workspace/${item.courseId}`}>{item.courseCode}: {item.courseTitle}</Link>
-                <p>{item.period.academicYear} · Year {item.period.studyYear} · Term {item.period.term} · {item.details}</p>
+                <p>{item.period.academicYear} · Year {item.period.studyYear} · Term {item.period.term}{item.details && ` · ${item.details}`}</p>
               </div>
               <time dateTime={item.occurredAt}><CalendarDays />{dateFormatter.format(new Date(item.occurredAt))}<small>{timeFormatter.format(new Date(item.occurredAt))}</small></time>
             </article>
           ))}
-        </div><Pagination {...data} onPageChange={setPage} /></>
+        </div><Pagination {...data} itemLabel="activities" onPageChange={setPage} /></>
       ) : <EmptyState icon={<Activity />} title="No activity matches" description="Adjust the search, activity type, or date range." />}
     </section>
   )

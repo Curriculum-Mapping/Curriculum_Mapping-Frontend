@@ -1183,3 +1183,36 @@
 .app-shell[data-theme='dark'] .course-status[data-status='SYLLABUS_READY'] { border-color: #1d4ed8; background: #172554; color: #bfdbfe; }
 .app-shell[data-theme='dark'] .course-status[data-status='AWAITING_REVIEW'] { border-color: #92400e; background: #451a03; color: #fde68a; }
 .app-shell[data-theme='dark'] .course-status[data-status='CONFIRMED'] { border-color: #047857; background: #052e2b; color: #a7f3d0; }
+.setup-page,
+.setup-page .selection-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.setup-page .selection-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.setup-page .row-title {
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.setup-page .selection-row label {
+  min-width: 0;
+}
+
+.setup-page .selection-row select {
+  width: 100%;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.setup-page .selection-row > .ui-button {
+  justify-self: start;
+}
+
+.setup-page .setup-actions {
+  flex-wrap: wrap;
+}
