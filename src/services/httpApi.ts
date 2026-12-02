@@ -17,6 +17,8 @@ type DraftDto = { items: CloItem[]; revision: number; updatedAt: string; updated
 type DetailDto = CourseDto & {
   currentSyllabus: SyllabusDto | null; draft: DraftDto | null; reviewRevision: number
   latestConfirmedCloSet: ConfirmedSet | null; latestExtraction: ExtractionRun | null
+  detectedSyllabusTitle?: string | null
+  reviewSourceSyllabusTitle?: string | null
 }
 type HistoryDto = { currentSyllabusId: string | null; syllabusVersions: Array<SyllabusDto & {
   draft: DraftDto | null; reviewRevision: number; confirmedCloSets: HistoryVersion['confirmedSets']
@@ -56,6 +58,8 @@ function detail(dto: DetailDto): Course {
   const latestConfirmedSet = dto.latestConfirmedCloSet ?? undefined
   return { ...summary(dto), syllabus: current, draft: current ? draft(dto.draft, current.version) : undefined,
     reviewRevision: dto.reviewRevision, latestConfirmedSet, latestExtraction: dto.latestExtraction ?? undefined,
+    detectedSyllabusTitle: dto.detectedSyllabusTitle,
+    reviewSourceSyllabusTitle: dto.reviewSourceSyllabusTitle,
     confirmedOutcomes: latestConfirmedSet?.items.map(({ statement }) => statement) ?? [] }
 }
 
@@ -95,6 +99,9 @@ export const httpApi: WorkspaceService = {
   async academicPeriods(signal) {
     return (await request<PeriodDto[]>('/academic-periods', { signal })).map(period)
   },
+  async createAcademicPeriod(input) {
+    return period(await request<PeriodDto>('/academic-periods', json('POST', input)))
+  },
   async courseOptions(academicPeriodId, signal) {
     const options = await request<Array<Pick<CourseDto, 'id' | 'code' | 'title' | 'academicPeriod'>>>(
       `/course-options?${query({ academicPeriodId })}`, { signal })
@@ -102,6 +109,8 @@ export const httpApi: WorkspaceService = {
   },
   selections: (signal) => request<CourseSelection>('/lecturers/me/courses', { signal }),
   saveSelections: (courseIds) => request<CourseSelection>('/lecturers/me/courses', json('PUT', { courseIds })),
+  addSelections: (courseIds) => request<CourseSelection>('/lecturers/me/courses', json('POST', { courseIds })),
+  removeSelection: (courseId) => request<void>(`/lecturers/me/courses/${id(courseId)}`, { method: 'DELETE' }),
   async listCourses(filters, signal) {
     const page = await request<Page<CourseDto>>(`/courses?${query(filters)}`, { signal })
     return { ...page, items: page.items.map(summary) }

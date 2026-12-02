@@ -128,3 +128,23 @@
     }
   }
 }
+
+.ui-button.ui-back-button {
+  min-height: 32px;
+  width: max-content;
+  justify-self: start;
+  align-self: start;
+  border: 0;
+  padding: 4px 0;
+  color: var(--brand-primary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.ui-back-button:hover {
+  text-decoration: underline;
+}
+
+.app-shell[data-theme='dark'] .ui-button.ui-back-button {
+  color: #93c5fd;
+}

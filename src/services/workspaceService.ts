@@ -1,5 +1,5 @@
 import type {
-  AcademicPeriod, ActivityRecord, ActivityType, ConfirmedSet, Course, CourseInput, CourseMetadata,
+  AcademicPeriod, AcademicPeriodInput, ActivityRecord, ActivityType, ConfirmedSet, Course, CourseInput, CourseMetadata,
   CourseStatus, CourseSummary, ExtractionRun, Profile, ReviewInput, Syllabus, SyllabusHistory, Theme,
 } from '../types/domain'
 
@@ -66,9 +66,12 @@ export interface WorkspaceService {
   signIn(email: string, password: string): Promise<Profile>
   signOut(): Promise<void>
   academicPeriods(signal?: AbortSignal): Promise<AcademicPeriod[]>
-  courseOptions(periodId: string, signal?: AbortSignal): Promise<CourseOption[]>
+  createAcademicPeriod(input: AcademicPeriodInput): Promise<AcademicPeriod>
+  courseOptions(periodId?: string, signal?: AbortSignal): Promise<CourseOption[]>
   selections(signal?: AbortSignal): Promise<CourseSelection>
   saveSelections(courseIds: string[]): Promise<CourseSelection>
+  addSelections(courseIds: string[]): Promise<CourseSelection>
+  removeSelection(courseId: string): Promise<void>
   confirmedSet(id: string, signal?: AbortSignal): Promise<ConfirmedSet>
   listCourses(query: CourseQuery & PaginationQuery, signal?: AbortSignal): Promise<Page<CourseSummary>>
   overview(query: CourseQuery, signal?: AbortSignal): Promise<CourseOverview>

@@ -89,10 +89,11 @@ interface EditableClo extends CloItem {
   id: number
 }
 
-export function ReviewPanel({ items, busy, conflict, dirty, hasDraft, onAdd, onEdit, onMove, onRemove, onPage, onDiscard, onSave, onConfirm }: {
+export function ReviewPanel({ items, busy, conflict, confirmationBlocked, dirty, hasDraft, onAdd, onEdit, onMove, onRemove, onPage, onDiscard, onSave, onConfirm }: {
   items: EditableClo[]
   busy: boolean
   conflict: boolean
+  confirmationBlocked: boolean
   dirty: boolean
   hasDraft: boolean
   onAdd: () => void
@@ -144,7 +145,7 @@ export function ReviewPanel({ items, busy, conflict, dirty, hasDraft, onAdd, onE
         {dirty && <button type="button" className="extractor-button extractor-button--quiet" disabled={busy} onClick={onDiscard}>Discard changes</button>}
         <div className="extractor-save-actions">
           <button type="button" className="extractor-button" disabled={busy || conflict || (hasDraft && !dirty)} onClick={onSave}><Save size={15} aria-hidden="true" /> Save draft</button>
-          <button type="button" className="extractor-button extractor-button--confirm" disabled={busy || conflict || !items.length || items.some(({ statement }) => !statement.trim())}
+          <button type="button" className="extractor-button extractor-button--confirm" disabled={busy || conflict || confirmationBlocked || !items.length || items.some(({ statement }) => !statement.trim())}
             onClick={onConfirm}><Check size={16} aria-hidden="true" /> Confirm outcomes</button>
         </div>
       </div>

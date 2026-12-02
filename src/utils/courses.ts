@@ -1,7 +1,7 @@
 import type { Course, CourseStatus, CourseSummary } from '../types/domain'
 import type { CourseOverview, CourseQuery } from '../services/workspaceService'
 
-export const statusLabels: Record<CourseStatus, string> = { NO_SYLLABUS: 'No Syllabus', SYLLABUS_READY: 'Syllabus Ready', AWAITING_REVIEW: 'Awaiting Review', CONFIRMED: 'Confirmed' }
+export const statusLabels: Record<CourseStatus, string> = { NO_SYLLABUS: 'No syllabus', SYLLABUS_READY: 'Syllabus uploaded', AWAITING_REVIEW: 'Awaiting review', CONFIRMED: 'Confirmed' }
 export const periodLabel = ({ period }: Pick<Course, 'period'>) => `${period.academicYear} · Year ${period.studyYear} · Term ${period.term}`
 
 export interface Filters { query: string; academicYearId: string; studyYear: string; term: string; status: CourseStatus | '' }

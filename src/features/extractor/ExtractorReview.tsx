@@ -1,16 +1,19 @@
 import { FileText, RefreshCw, Upload } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useApp } from '../../context/AppContext'
 import { api } from '../../services/api'
 import { WorkspaceError } from '../../services/workspaceService'
 import type { CloItem, Course, ExtractionRun, Syllabus } from '../../types/domain'
+import { featureBackState } from '../../utils/featureNavigation'
 import { ConfirmDialog, Notice, Processing } from './controls'
 import { extractorPath } from './navigation'
+import { mismatchedSyllabusTitle } from './syllabusTitle'
 import { ReviewPanel, SyllabusPanel } from './ReviewPanels'
 
 interface DialogAction { title: string; text: string; label: string; proceed: () => void }
+type ReviewConflict = 'REVIEW_CONFLICT' | 'SYLLABUS_SUPERSEDED'
 
 let nextOutcomeId = 0
 const editable = (outcomes: CloItem[]) => outcomes.map((item) => ({ ...item, id: nextOutcomeId++ }))
@@ -50,12 +53,13 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   const [jobId, setJobId] = useState(() => active(course.latestExtraction) ? course.latestExtraction?.id : undefined)
   const [warnings, setWarnings] = useState(course.latestExtraction?.result?.warnings ?? [])
   const [suggestion, setSuggestion] = useState(course.latestExtraction?.result)
+  const [scanTitle, setScanTitle] = useState<string>()
   const [jobError, setJobError] = useState(course.latestExtraction?.failure?.message ?? '')
   const [pollError, setPollError] = useState('')
   const [pollAttempt, setPollAttempt] = useState(0)
   const [action, setAction] = useState('')
   const [error, setError] = useState('')
-  const [conflict, setConflict] = useState(false)
+  const [conflict, setConflict] = useState<ReviewConflict>()
   const [comparison, setComparison] = useState<Course>()
   const [success, setSuccess] = useState('')
   const [dialog, setDialog] = useState<DialogAction | null>(null)
@@ -66,8 +70,9 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
       return statement !== previous.statement || label !== previous.label || sourcePage !== previous.sourcePage
     })
   const busy = !!action || !!jobId
+  const superseded = conflict === 'SYLLABUS_SUPERSEDED'
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onGuardChange(course.id, dirty, busy)
   }, [course.id, dirty, busy, onGuardChange])
 
@@ -99,6 +104,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
         setJobError(next.failure?.message ?? '')
         setWarnings(next.result?.warnings ?? [])
         setSuggestion(next.result)
+        if (next.result?.suggestedCourseTitle) setScanTitle(next.result.suggestedCourseTitle)
         if (next.result && applyScan.current) {
           setItems(editable(next.result.clos))
           setSource(next.id)
@@ -119,7 +125,9 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
       await operation()
     } catch (failure) {
       setError(message(failure))
-      if (failure instanceof WorkspaceError && ['REVIEW_CONFLICT', 'SYLLABUS_SUPERSEDED'].includes(failure.code)) setConflict(true)
+      if (failure instanceof WorkspaceError && (failure.code === 'REVIEW_CONFLICT' || failure.code === 'SYLLABUS_SUPERSEDED')) {
+        setConflict(failure.code)
+      }
     } finally {
       setAction('')
     }
@@ -138,7 +146,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   }
 
   function chooseFiles(files: FileList | null) {
-    if (!files?.length || busy) return
+    if (!files?.length || busy || superseded) return
     if (files.length !== 1 || !/\.(pdf|docx)$/i.test(files[0].name)) {
       setError('Choose one PDF or DOCX syllabus.')
       return
@@ -149,12 +157,13 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
       setSyllabus(document)
       setPage(1)
       setExpectedRevision(0)
-      setConflict(false)
+      setConflict(undefined)
       setComparison(undefined)
       setJob(undefined)
       setJobError('')
       setWarnings([])
       setSuggestion(undefined)
+      setScanTitle(undefined)
       setBaseline({ items: [], sourceExtractionId: null })
       setSource(null)
       setItems([])
@@ -194,7 +203,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
     invalidate()
     if (confirm) {
       onGuardChange(course.id, false, false)
-      navigate(extractorPath(course.id, 'confirmed'))
+      navigate(extractorPath(course.id, 'confirmed'), { state: featureBackState('/extractor') })
     } else {
       setExpectedRevision(saved.revision)
       setBaseline(review)
@@ -202,10 +211,20 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
     }
   }
 
+  function openCurrentSyllabus() {
+    if (dirty) {
+      setDialog({ title: 'Open current syllabus?', text: 'Your unsaved edits to this version will be discarded.', label: 'Open current syllabus', proceed: onReload })
+    } else onReload()
+  }
+
   const currentSet = course.latestConfirmedSet?.syllabusId === syllabus?.id ? course.latestConfirmedSet : undefined
-  const suggestedTitle = suggestion?.suggestedCourseTitle
+  const savedSyllabus = syllabus?.id === course.syllabus?.id
+  const detectedTitle = scanTitle ?? (savedSyllabus ? course.detectedSyllabusTitle : null)
+  const savedSourceId = course.draft ? course.draft.sourceExtractionId : currentSet?.sourceExtractionId
+  const sourceTitle = savedSyllabus && (!sourceExtractionId || sourceExtractionId === savedSourceId) ? course.reviewSourceSyllabusTitle : null
+  const mismatch = mismatchedSyllabusTitle(course.title, sourceTitle, detectedTitle)
+  const titleForConfirmation = sourceTitle ?? detectedTitle
   const suggestedDescription = suggestion?.suggestedCourseDescription
-  const differentTitle = suggestedTitle && suggestedTitle.trim() !== course.title.trim()
   const differentDescription = suggestedDescription && suggestedDescription.trim() !== course.description?.trim()
   const comparisonStatements = comparison?.draft?.items?.map(({ statement }) => statement)
     ?? comparison?.draft?.outcomes ?? comparison?.latestConfirmedSet?.items.map(({ statement }) => statement) ?? []
@@ -220,11 +239,11 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
           </div>
           <div className="extractor-document-actions">
             {currentSet && <button className="extractor-button extractor-button--quiet" type="button" disabled={busy || dirty}
-              onClick={() => navigate(extractorPath(course.id, 'confirmed'))}>Confirmed outcomes</button>}
-            <button className="extractor-button" type="button" disabled={busy} onClick={() => input.current?.click()}>
+              onClick={() => navigate(extractorPath(course.id, 'confirmed'), { state: featureBackState('/extractor') })}>Confirmed outcomes</button>}
+            <button className="extractor-button" type="button" disabled={busy || superseded} onClick={() => input.current?.click()}>
               <Upload size={16} aria-hidden="true" /> Replace syllabus
             </button>
-            <button className="extractor-button" type="button" disabled={busy} onClick={() => rescan(syllabus)}>
+            <button className="extractor-button" type="button" disabled={busy || superseded} onClick={() => rescan(syllabus)}>
               <RefreshCw size={16} aria-hidden="true" /> {job?.status === 'FAILED' ? 'Retry extraction' : job ? 'Rescan syllabus' : 'Run extraction'}
             </button>
           </div>
@@ -235,13 +254,16 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
         event.currentTarget.value = ''
       }} />
       {(action || (jobId && !pollError)) && <Processing>{action || (job?.status === 'QUEUED' ? 'Extraction queued…' : 'Extracting outcomes…')}</Processing>}
-      {(error || conflict) && <Notice kind="error">{error || 'A different review revision is current.'}
-        {conflict && !comparison && <button className="extractor-text-button" type="button" disabled={busy}
+      {(error || conflict) && <Notice kind="error">{error || (superseded ? 'A newer syllabus is current for this course.' : 'A different review revision is current.')}
+        {superseded && <button className="extractor-text-button" type="button" disabled={busy} onClick={openCurrentSyllabus}>
+          Open current syllabus
+        </button>}
+        {conflict === 'REVIEW_CONFLICT' && !comparison && <button className="extractor-text-button" type="button" disabled={busy}
           onClick={() => void run('Loading saved review…', async () => setComparison(await api.courseDetail(course.id)))}>
           Compare saved review
         </button>}
       </Notice>}
-      {comparison && conflict && <section className="extractor-workspace-bar extractor-suggestions" aria-label="Latest saved review">
+      {comparison && conflict === 'REVIEW_CONFLICT' && <section className="extractor-workspace-bar extractor-suggestions" aria-label="Latest saved review">
         <h3>Latest saved review</h3>
         <p>{comparison.syllabus?.id === syllabus?.id ? `Revision ${comparison.reviewRevision ?? 0}` : 'A newer syllabus is current.'}</p>
         {comparisonStatements.length
@@ -255,18 +277,21 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
         setPollError(''); setPollAttempt((value) => value + 1)
       }}>Retry status check</button></Notice>}
       {jobError && <Notice kind="error">{jobError}</Notice>}
+      {mismatch && <Notice kind="error"><strong>Syllabus title does not match the selected course</strong>
+        <dl className="extractor-title-comparison">
+          <div><dt>Selected course</dt><dd>{course.code} · {course.title}</dd></div>
+          <div><dt>Detected syllabus title</dt><dd>{mismatch}</dd></div>
+        </dl>
+        <p>Replace the syllabus with the correct file before confirming its outcomes.</p>
+      </Notice>}
       {warnings.length > 0 && <Notice><ul>{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></Notice>}
-      {(differentTitle || differentDescription) && <details className="extractor-workspace-bar extractor-suggestions">
+      {!superseded && !mismatch && differentDescription && <details className="extractor-workspace-bar extractor-suggestions">
         <summary>Course details suggested by the syllabus</summary>
-        {differentTitle && <p><strong>Title</strong> {suggestedTitle}</p>}
-        {differentDescription && <p><strong>Description</strong> {suggestedDescription}</p>}
+        <p><strong>Description</strong> {suggestedDescription}</p>
         {profile?.role === 'PROGRAM_COORDINATOR' && <button type="button" className="extractor-button" disabled={busy} onClick={() => {
           setDialog({ title: 'Apply syllabus details?', text: 'These details will update the course record.', label: 'Apply details',
             proceed: () => void run('Saving course details…', async () => {
-              await api.updateCourse(course.id, {
-                ...(differentTitle ? { title: suggestedTitle } : {}),
-                ...(differentDescription ? { description: suggestedDescription } : {}),
-              })
+              await api.updateCourse(course.id, { description: suggestedDescription })
               invalidate()
               setSuccess('Course details updated.')
             }) })
@@ -276,7 +301,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
       <div className={'extractor-panels extractor-panels--' + (syllabus ? 'document' : 'upload')}>
         <SyllabusPanel key={syllabus?.id ?? 'upload'} syllabus={syllabus} busy={busy} page={page} onPage={setPage}
           onBrowse={() => input.current?.click()} onDrop={chooseFiles} />
-        {syllabus && <ReviewPanel items={items} busy={busy} conflict={conflict} dirty={dirty} hasDraft={(course.draft?.syllabusVersion === syllabus.version || success === 'Draft saved.')}
+        {syllabus && <ReviewPanel items={items} busy={busy} conflict={Boolean(conflict)} confirmationBlocked={Boolean(mismatch)} dirty={dirty} hasDraft={(course.draft?.syllabusVersion === syllabus.version || success === 'Draft saved.')}
           onAdd={addOutcome} onEdit={(id, statement) => setItems((previous) => previous.map((item) => item.id === id ? { ...item, statement } : item))}
           onRemove={(index) => setItems((previous) => previous.filter((_, position) => position !== index))} onMove={moveOutcome}
           onPage={syllabus.preparationStatus === 'READY' ? (sourcePage) => {
@@ -289,7 +314,11 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
           })}
           onSave={() => void run('Saving draft…', () => save(false))}
           onConfirm={() => setDialog({
-            title: 'Confirm the reviewed outcomes?', text: 'The reviewed outcomes will be saved as a confirmed version for this syllabus.', label: 'Confirm outcomes',
+            title: 'Confirm the reviewed outcomes?',
+            text: titleForConfirmation
+              ? `Confirm these outcomes for ${course.code} · ${course.title}. Detected syllabus title: ${titleForConfirmation}.`
+              : `Verify that the syllabus belongs to ${course.code} · ${course.title} before confirming. A syllabus title was not detected.`,
+            label: 'Confirm outcomes',
             proceed: () => void run('Confirming outcomes…', () => save(true)),
           })}
         />}

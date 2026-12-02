@@ -37,8 +37,8 @@ export default function WorkspaceDirectoryPage() {
     return <section className="course-workspace-page">
       <PageHeader eyebrow="Course workspace" title="Your course workspaces"
         description="Select the courses you teach to open their workspaces." />
-      <EmptyState icon={<FolderOpen />} title="No courses assigned"
-        description="Add course offerings in Manage my courses to access their syllabi and learning outcomes."
+      <EmptyState icon={<FolderOpen />} title="No courses selected"
+        description="Choose course offerings in Manage my courses to access their syllabi and learning outcomes."
         action={<Link className="ui-button ui-button--primary" to="/manage-courses">Manage my courses</Link>} />
     </section>
   }
@@ -54,7 +54,7 @@ export default function WorkspaceDirectoryPage() {
         <article><span className="workspace-summary__icon blue"><BookOpenCheck /></span><div><strong>{summary.data?.total ?? '—'}</strong><span>Accessible courses</span></div></article>
         <article><span className="workspace-summary__icon amber"><CircleAlert /></span><div><strong>{summary.data?.attention ?? '—'}</strong><span>Need attention</span></div></article>
         <article><span className="workspace-summary__icon green"><BadgeCheck /></span><div><strong>{summary.data?.confirmed ?? '—'}</strong><span>Fully confirmed</span></div></article>
-        <div className="workspace-status-legend"><span><i className="gray" />No syllabus</span><span><i className="blue" />Syllabus ready</span><span><i className="amber" />Awaiting review</span><span><i className="green" />Confirmed</span></div>
+        <div className="workspace-status-legend"><span><i className="gray" />No syllabus</span><span><i className="blue" />Syllabus uploaded</span><span><i className="amber" />Awaiting review</span><span><i className="green" />Confirmed</span></div>
       </section>
 
       {summary.error && <p role="alert">{summary.error} <button type="button" onClick={summary.retry}>Retry summary</button></p>}

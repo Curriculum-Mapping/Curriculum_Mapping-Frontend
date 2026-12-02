@@ -30,7 +30,7 @@ function AppRoutes() {
 
   return (
     <Routes>
-      <Route element={<WorkspaceLayout key={profile.id} />}>
+      <Route element={<WorkspaceLayout key={profile.id} home={home} />}>
         <Route path="/account" element={<AccountPage />} />
         {needsSetup ? <Route path="/setup/courses" element={<LecturerSetupPage />} /> : <>
           <Route path="/extractor" element={<Extractor />} />

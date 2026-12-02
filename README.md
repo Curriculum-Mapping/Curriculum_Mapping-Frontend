@@ -7,7 +7,7 @@ The CADT Curriculum Mapping System gives lecturers and program coordinators a sh
 | Capability | Lecturer | Program coordinator |
 | --- | --- | --- |
 | Course access | Select offerings within the program during setup and in **Manage my courses** | View all offerings in the program |
-| Create a course | Create a missing course from a selection row, then save the selection | Create a course from **Courses Overview** |
+| Create courses and academic periods | Select existing offerings in the program | Create courses and periods from **Courses Overview** |
 | Edit course metadata | View only | Edit program courses with the period fixed |
 | Course Workspace | Associated courses. A single offering opens directly, with a link back to the directory. | Browse and open program courses |
 | Extractor and CLO history | Use the workflow on associated courses | Use the workflow on program courses |
@@ -16,11 +16,13 @@ The CADT Curriculum Mapping System gives lecturers and program coordinators a sh
 
 First-time setup requires at least one complete course selection. Returning lecturers can clear their selections and remain onboarded. Coordinators have no lecturer-assignment controls. Course filters use academic year, study year, term, readiness, and course code or title.
 
-Open an offering to upload a PDF or DOCX, preview the prepared PDF, run or retry extraction, and save or confirm a revision-checked review. Authorized users can cancel the active confirmation from Extractor or Workspace. The same ordered CLOs reopen as a saved draft. The historical confirmation remains visible with its cancellation metadata. History opens the selected version's CLO statements and available page references, offers original and available PDF downloads, and exports confirmed versions as CSV or JSON.
+Open an offering to upload a PDF or DOCX, preview the prepared PDF, run or retry extraction, and save or confirm a revision-checked review. Coordinators can reopen active confirmations in their program, and lecturers can reopen their own. Coordinators see lecturer-confirmed versions in History. Lecturers see their own uploads, extraction runs, saved drafts, and confirmations. Visible versions support previews, downloads, or exports as applicable.
 
 Appearance follows the account across sessions. Activities uses Cambodia-local dates. Mapper is visible and disabled. CLO–PLO mapping and validation are frozen for this phase.
 
 ## Local development
+
+In Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm`. For example, start Vite with `npm.cmd run dev`.
 
 1. Install the project dependencies with `npm ci` in each repository. Use a Node.js version that meets the installed Vite and Prisma requirements.
 2. Configure and run Express against the intended development database. Apply the checked-in migrations and provision development accounts and academic periods. See the [backend setup](../Backend/README.md#running-the-backend-locally).

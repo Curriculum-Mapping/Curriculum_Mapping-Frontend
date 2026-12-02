@@ -1,7 +1,7 @@
 import { RotateCcw, Search, SlidersHorizontal } from 'lucide-react'
 import { useApp } from '../../../context/AppContext'
 import type { Filters } from '../../../utils/courses'
-import { emptyFilters } from '../../../utils/courses'
+import { emptyFilters, statusLabels } from '../../../utils/courses'
 import '../courses.css'
 
 interface CourseFiltersProps {
@@ -43,7 +43,9 @@ export default function CourseFilters({ value, onChange, resultCount, showStatus
         <label><span>Academic year</span><select value={value.academicYearId} onChange={(event) => set('academicYearId', event.target.value)}><option value="">All years</option>{Array.from(years, ([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
         <label><span>Study year</span><select value={value.studyYear} onChange={(event) => set('studyYear', event.target.value)}><option value="">All years</option>{studyYears.map((year) => <option value={year} key={year}>Year {year}</option>)}</select></label>
         <label><span>Term</span><select value={value.term} onChange={(event) => set('term', event.target.value)}><option value="">All terms</option>{terms.map((term) => <option value={term} key={term}>Term {term}</option>)}</select></label>
-        {showStatus && <label><span>Preparation status</span><select value={value.status} onChange={(event) => set('status', event.target.value as Filters['status'])}><option value="">All statuses</option><option value="NO_SYLLABUS">No syllabus</option><option value="SYLLABUS_READY">Syllabus ready</option><option value="AWAITING_REVIEW">Awaiting review</option><option value="CONFIRMED">Confirmed</option></select></label>}
+        {showStatus && <label><span>Course status</span><select value={value.status} onChange={(event) => set('status', event.target.value as Filters['status'])}>
+          <option value="">All statuses</option>{Object.entries(statusLabels).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
+        </select></label>}
       </div>
     </section>
   )

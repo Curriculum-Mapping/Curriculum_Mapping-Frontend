@@ -5,17 +5,19 @@ import { Button, EmptyState, Modal, PageHeader, Pagination } from '../../../comp
 import { useApp } from '../../../context/AppContext'
 import { api } from '../../../services/api'
 import { useWorkspaceData } from '../../../services/useWorkspaceData'
-import type { CourseInput } from '../../../types/domain'
-import { courseQuery, emptyFilters } from '../../../utils/courses'
+import type { AcademicPeriodInput, CourseInput } from '../../../types/domain'
+import { courseQuery, emptyFilters, periodLabel } from '../../../utils/courses'
+import AcademicPeriodForm from '../components/AcademicPeriodForm'
 import CourseFilters from '../components/CourseFilters'
 import CourseForm from '../components/CourseForm'
 import CourseYearGroups from '../components/CourseYearGroups'
 
 export default function CoursesOverviewPage() {
   const pageSize = 9
-  const { invalidate, periods } = useApp()
+  const { invalidate, periods, retryPeriods } = useApp()
   const [filters, setFilters] = useState(emptyFilters)
-  const [modalOpen, setModalOpen] = useState(false)
+  const [modal, setModal] = useState<'course' | 'period'>()
+  const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
   const load = useCallback(async (signal: AbortSignal) => {
     const query = courseQuery(filters)
@@ -35,18 +37,29 @@ export default function CoursesOverviewPage() {
   async function save(input: CourseInput) {
     await api.createCourse(input)
     invalidate()
-    setModalOpen(false)
+    setModal(undefined)
+  }
+
+  async function savePeriod(input: AcademicPeriodInput) {
+    const period = await api.createAcademicPeriod(input)
+    retryPeriods()
+    setModal(undefined)
+    setStatus(`Academic period created. ${periodLabel({ period })}`)
   }
 
   return (
     <>
-      <section className="page-stack">
+      <section className="page-stack course-overview-page">
         <PageHeader
           eyebrow="Program overview"
           title="Curriculum Courses Overview"
           description="Track syllabus availability and Course Learning Outcome preparation across academic periods."
-          action={<Button disabled={!periods.length} onClick={() => setModalOpen(true)}><Plus />New Course</Button>}
+          action={<div className="workspace-section-actions">
+            <Button variant="secondary" onClick={() => { setStatus(''); setModal('period') }}><CalendarDays />New academic period</Button>
+            <Button disabled={!periods.length} onClick={() => { setStatus(''); setModal('course') }}><Plus />New Course</Button>
+          </div>}
         />
+        {status && <p role="status">{status}</p>}
         <div className="metric-grid">
           <Metric icon={<Layers3 />} label="Total courses" value={metrics ? String(total) : '—'} note="in current selection" tone="blue" />
           <Metric icon={<FileCheck2 />} label="Syllabus availability" value={metrics ? `${syllabusCount} (${percentage(syllabusCount)}%)` : "—"} note="courses with syllabus" tone="indigo" />
@@ -61,7 +74,7 @@ export default function CoursesOverviewPage() {
             <i style={{ width: `${percentage(metrics?.byStatus.AWAITING_REVIEW ?? 0)}%` }} />
             <i style={{ width: `${percentage(metrics?.byStatus.SYLLABUS_READY ?? 0)}%` }} />
           </div>
-          <div className="pipeline-legend"><span className="green">Confirmed</span><span className="amber">Awaiting review</span><span className="blue">Syllabus ready</span><span>No syllabus</span></div>
+          <div className="pipeline-legend"><span className="green">Confirmed</span><span className="amber">Awaiting review</span><span className="blue">Syllabus uploaded</span><span>No syllabus</span></div>
         </section>}
         <CourseFilters value={filters} onChange={(next) => { setFilters(next); setPage(1) }} resultCount={data?.courses.total} />
         {error ? <p role="alert">{error} <button type="button" onClick={retry}>Try again</button></p>
@@ -71,7 +84,8 @@ export default function CoursesOverviewPage() {
           ? <EmptyState icon={<Layers3 />} title="No courses match" description="Try clearing one or more filters." />
           : <EmptyState icon={<Layers3 />} title="No courses available" description="Create a course offering to get started." />}
       </section>
-      {modalOpen && <Modal title="Create New Curriculum Course" onClose={() => setModalOpen(false)}><CourseForm onCancel={() => setModalOpen(false)} onSave={save} /></Modal>}
+      {modal === 'course' && <Modal title="Create New Curriculum Course" onClose={() => setModal(undefined)}><CourseForm onCancel={() => setModal(undefined)} onSave={save} /></Modal>}
+      {modal === 'period' && <Modal title="New academic period" onClose={() => setModal(undefined)}><AcademicPeriodForm onCancel={() => setModal(undefined)} onSave={savePeriod} /></Modal>}
     </>
   )
 }

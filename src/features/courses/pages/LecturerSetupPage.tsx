@@ -1,94 +1,108 @@
-import { BookOpenCheck, CalendarDays, Plus, Trash2 } from 'lucide-react'
+import { BookOpen, BookOpenCheck, Check, Search, Trash2, X } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button, EmptyState, Modal, PageHeader } from '../../../components/ui'
 import { useApp } from '../../../context/AppContext'
 import { api, listAllCourses } from '../../../services/api'
 import { useWorkspaceData } from '../../../services/useWorkspaceData'
-import { WorkspaceError } from '../../../services/workspaceService'
 import type { CourseOption } from '../../../services/workspaceService'
-import type { AcademicPeriod, CourseInput } from '../../../types/domain'
-import CourseForm from '../components/CourseForm'
-import PeriodFields from '../components/PeriodFields'
+import { periodLabel } from '../../../utils/courses'
 import '../courses.css'
 
-type Row = { id: number; periodId: string; courseId: string; course?: CourseOption; refresh: number }
-let nextRowId = 0
-const newRow = (periodId = '', course?: CourseOption): Row => ({
-  id: nextRowId++, periodId, courseId: course?.id ?? '', course, refresh: 0,
-})
+type SavedCourse = { id: string; course?: CourseOption }
 
 export default function LecturerSetupPage({ manage = false }: { manage?: boolean }) {
   const load = useCallback(async (signal: AbortSignal) => {
-    const [periods, selection, courses] = await Promise.all([
-      api.academicPeriods(signal), api.selections(signal), manage ? listAllCourses({}, signal) : Promise.resolve([]),
+    const [offerings, selection, scopedCourses] = await Promise.all([
+      api.courseOptions(undefined, signal), api.selections(signal), manage ? listAllCourses({}, signal) : Promise.resolve([]),
     ])
-    const byId = new Map(courses.map((course) => [course.id, course]))
-    const rows = manage ? selection.courseIds.map((id) => {
-      const course = byId.get(id)
-      return { ...newRow(course?.period.id, course), courseId: id }
-    }) : periods.slice(0, 1).map(({ id }) => newRow(id))
-    return { periods, rows }
+    const byId = new Map([...offerings, ...scopedCourses].map((course) => [course.id, course]))
+    return { offerings, saved: selection.courseIds.map((id) => ({ id, course: byId.get(id) })) }
   }, [manage])
   const { data, error, retry } = useWorkspaceData(load, false)
-  return <section className="setup-page">
-    <PageHeader eyebrow="Lecturer course access" title={manage ? 'Manage my courses' : 'Choose your courses'}
-      description={manage ? 'Update the course offerings available in your workspace.' : 'Select at least one course offering to open your workspace.'} />
+
+  return <section className={manage ? 'setup-page manage-courses-page' : 'setup-page'}>
+    <PageHeader eyebrow={manage ? 'Course workspace' : 'Lecturer course access'} title={manage ? 'Manage my courses' : 'Choose your courses'}
+      description={manage ? 'Choose which course offerings appear in your workspace.' : 'Choose at least one course offering in your program to open your workspace.'} />
     {error ? <p role="alert">{error} <Button variant="secondary" onClick={retry}>Try again</Button></p>
-      : data ? <SelectionForm key={String(manage)} manage={manage} periods={data.periods} initialRows={data.rows} />
-        : <p role="status">Loading course selections…</p>}
+      : data ? <SelectionForm key={String(manage)} manage={manage} offerings={data.offerings} initialSaved={data.saved} />
+        : <p role="status">Loading course offerings…</p>}
   </section>
 }
 
-function SelectionForm({ manage, periods, initialRows }: { manage: boolean; periods: AcademicPeriod[]; initialRows: Row[] }) {
-  const { selectionSaved } = useApp()
+function SelectionForm({ manage, offerings, initialSaved }: { manage: boolean; offerings: CourseOption[]; initialSaved: SavedCourse[] }) {
+  const { invalidate, selectionSaved } = useApp()
   const navigate = useNavigate()
-  const [rows, setRows] = useState(initialRows)
-  const [modalId, setModalId] = useState<number>()
-  const [errors, setErrors] = useState<Record<number, string>>({})
+  const [saved, setSaved] = useState(initialSaved)
+  const [chosen, setChosen] = useState<string[]>([])
+  const [query, setQuery] = useState('')
+  const [year, setYear] = useState('')
   const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
   const [pending, setPending] = useState(false)
-  const modalRow = rows.find(({ id }) => id === modalId)
-  const modalPeriod = periods.find(({ id }) => id === modalRow?.periodId)
+  const [removalTarget, setRemovalTarget] = useState<SavedCourse>()
+  const [removing, setRemoving] = useState(false)
+  const [removalError, setRemovalError] = useState('')
+  const busy = pending || removalTarget !== undefined
+  const savedIds = new Set(saved.map(({ id }) => id))
+  const available = offerings.filter(({ id }) => !savedIds.has(id))
+  const years = new Map(offerings.map(({ period }) => [period.academicYearId, period.academicYear]))
+  const search = query.trim().toLowerCase()
+  const visible = available.filter((course) => (!year || course.period.academicYearId === year)
+    && `${course.code} ${course.title} ${periodLabel(course)}`.toLowerCase().includes(search))
+  const filtered = Boolean(query || year)
+  const canSave = !busy && (chosen.length > 0 || (!manage && saved.length > 0))
 
-  function update(id: number, patch: Partial<Row>) {
-    setRows((old) => old.map((row) => row.id === id ? { ...row, ...patch } : row))
-    setErrors((old) => ({ ...old, [id]: '' }))
+  function toggleCourse(id: string, checked: boolean) {
+    setError('')
+    setStatus('')
+    setChosen((previous) => checked ? [...previous, id] : previous.filter((item) => item !== id))
   }
 
-  async function createCourse(input: CourseInput) {
-    if (!modalRow || !modalPeriod) return
+  function requestRemoval(course: SavedCourse) {
+    setStatus('')
+    setRemovalError('')
+    setRemovalTarget(course)
+  }
+
+  async function confirmRemoval() {
+    if (!removalTarget || removing) return
+    setRemovalError('')
+    setRemoving(true)
     try {
-      const course = await api.createCourse(input)
-      update(modalRow.id, { courseId: course.id, course, refresh: modalRow.refresh + 1 })
-      setModalId(undefined)
+      await api.removeSelection(removalTarget.id)
+      setSaved((previous) => previous.filter(({ id }) => id !== removalTarget.id))
+      invalidate()
+      setStatus('Course removed from your workspace.')
+      setRemovalTarget(undefined)
     } catch (failure) {
-      if (failure instanceof WorkspaceError && failure.status === 409) {
-        update(modalRow.id, { refresh: modalRow.refresh + 1 })
-        throw new Error(failure.message + ' Close this form to choose the existing offering from the refreshed list.', { cause: failure })
-      }
-      throw failure
+      setRemovalError(failure instanceof Error ? failure.message : 'Could not remove the course.')
+    } finally {
+      setRemoving(false)
     }
+  }
+
+  function cancelRemoval() {
+    if (!removing) setRemovalTarget(undefined)
   }
 
   async function submit() {
-    if (pending || modalId !== undefined) return
+    if (!canSave) return
     setError('')
-    const next: Record<number, string> = {}
-    for (const row of rows) {
-      if (!row.periodId || !row.courseId) next[row.id] = 'Choose a period and course, or remove this row.'
-      else if (rows.some((other) => other.id !== row.id && other.courseId === row.courseId)) next[row.id] = 'This course appears more than once.'
-    }
-    setErrors(next)
-    if (Object.keys(next).length) return
-    if (!manage && rows.length === 0) {
-      setError('Select at least one course to continue.')
-      return
-    }
+    setStatus('')
     setPending(true)
     try {
-      selectionSaved(await api.saveSelections(rows.map(({ courseId }) => courseId)))
-      navigate('/course-workspace', { replace: true })
+      const selection = manage ? await api.addSelections(chosen) : await api.saveSelections([...savedIds, ...chosen])
+      selectionSaved(selection)
+      if (manage) {
+        const known = new Map(saved.map((entry) => [entry.id, entry]))
+        for (const course of offerings) known.set(course.id, { id: course.id, course })
+        setSaved(selection.courseIds.map((id) => known.get(id) ?? { id }))
+        setChosen([])
+        setStatus(chosen.length === 1 ? 'Course added to your workspace.' : `${chosen.length} courses added to your workspace.`)
+      } else {
+        navigate('/course-workspace', { replace: true })
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save your courses.')
     } finally {
@@ -96,58 +110,80 @@ function SelectionForm({ manage, periods, initialRows }: { manage: boolean; peri
     }
   }
 
-  const noPeriods = periods.length === 0
-
   return <>
-    {noPeriods && <EmptyState compact icon={<CalendarDays />} title="No academic periods available"
-      description="Course selection will be available when academic periods have been set up." />}
-    {!noPeriods && !rows.length && <EmptyState compact icon={<BookOpenCheck />} title="No course offerings selected"
-      description={manage ? 'Add a course or save an empty selection.' : 'Add a course to continue setup.'} />}
-    {rows.length > 0 && <div className="selection-list">
-      {rows.map((row, index) => <SelectionRow key={row.id} row={row} index={index} periods={periods}
-        disabled={pending || modalId !== undefined} error={errors[row.id]}
-        onUpdate={(patch) => update(row.id, patch)} onCreate={() => setModalId(row.id)}
-        onRemove={() => setRows((old) => old.filter(({ id }) => id !== row.id))} />)}
-    </div>}
-    {error && <p className="form-error" role="alert">{error}</p>}
-    <footer className="setup-actions">
-      <Button variant="secondary" disabled={pending || noPeriods}
-        onClick={() => setRows((old) => [...old, newRow(periods[0]?.id)])}><Plus />Add course</Button>
-      <Button disabled={pending || (!manage && noPeriods)} onClick={() => void submit()}>{pending ? 'Saving…' : manage ? 'Save courses' : 'Save and continue'}</Button>
-    </footer>
-    {modalPeriod && <Modal title="Create New Curriculum Course" onClose={() => setModalId(undefined)}>
-      <CourseForm fixedPeriod={modalPeriod} onCancel={() => setModalId(undefined)} onSave={createCourse} />
+    {status && <p className="lecturer-course-feedback" role="status"><Check size={16} aria-hidden="true" />{status}</p>}
+    <div className={manage ? 'manage-courses-layout' : undefined}>
+      {manage && <section className="lecturer-course-panel panel" aria-labelledby="saved-courses-title">
+        <header className="lecturer-course-panel-heading">
+          <h2 id="saved-courses-title"><BookOpen size={19} aria-hidden="true" />My courses</h2>
+          <span>{saved.length} saved</span>
+        </header>
+        {saved.length ? <ul className="lecturer-course-list lecturer-course-saved-list">
+          {saved.map((entry) => <li key={entry.id}>
+            {entry.course ? <CourseOfferingLabel course={entry.course} /> : <strong>Course offering unavailable</strong>}
+            <Button variant="ghost" className="lecturer-course-remove" disabled={busy} onClick={() => requestRemoval(entry)}
+              aria-label={entry.course ? `Remove ${entry.course.code} · ${periodLabel(entry.course)}` : 'Remove unavailable course'}>
+              <Trash2 aria-hidden="true" />Remove
+            </Button>
+          </li>)}
+        </ul> : <p className="lecturer-course-helper">Courses you save will appear here.</p>}
+      </section>}
+
+      <section className="lecturer-course-panel panel" aria-labelledby="available-courses-title">
+        <header className="lecturer-course-panel-heading">
+          <h2 id="available-courses-title">Available offerings</h2>
+          {manage && <span>{filtered ? `${visible.length} of ${available.length}` : `${available.length} available`}</span>}
+        </header>
+        {available.length > 0 && <div className="form-row lecturer-course-filters">
+          <label>Search course offerings
+            <span className="lecturer-course-search"><Search size={16} aria-hidden="true" />
+              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Course code or title" />
+            </span>
+          </label>
+          {years.size > 1 && <label>Academic year<select value={year} onChange={(event) => setYear(event.target.value)}>
+            <option value="">All academic years</option>
+            {Array.from(years, ([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select></label>}
+        </div>}
+        {manage && filtered && available.length > 0 && <Button variant="ghost" className="lecturer-course-reset" onClick={() => { setQuery(''); setYear('') }}>
+          <X size={14} aria-hidden="true" />Clear filters
+        </Button>}
+        {visible.length ? <ul className="lecturer-course-list lecturer-course-available-list">
+          {visible.map((course) => <li key={course.id}>
+            <label className="lecturer-course-option" data-selected={chosen.includes(course.id)}>
+              <input type="checkbox" disabled={busy} checked={chosen.includes(course.id)} onChange={(event) => toggleCourse(course.id, event.target.checked)} />
+              <CourseOfferingLabel course={course} />
+            </label>
+          </li>)}
+        </ul> : <EmptyState compact icon={<BookOpenCheck />} title={available.length ? 'No matching courses' : 'No available course offerings'}
+          description={available.length ? 'Try a different search or academic year.' : offerings.length
+            ? 'All available offerings are already in your workspace.' : 'Course offerings will appear here when your program coordinator creates them.'} />}
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <footer className="setup-actions lecturer-course-actions">
+          <span role="status">{chosen.length} {manage ? 'new ' : ''}{chosen.length === 1 ? 'offering' : 'offerings'} selected</span>
+          <Button disabled={!canSave} onClick={() => void submit()}>
+            {pending ? 'Saving…' : manage ? 'Save courses' : 'Save and continue'}
+          </Button>
+        </footer>
+      </section>
+    </div>
+    {removalTarget && <Modal title="Remove course from your workspace?" onClose={cancelRemoval}>
+      <div className="form-grid">
+        {removalTarget.course && <CourseOfferingLabel course={removalTarget.course} />}
+        <p>This course will be removed from your saved selections.</p>
+        {removalError && <p className="form-error" role="alert">{removalError}</p>}
+        <div className="modal-actions">
+          <Button variant="secondary" disabled={removing} onClick={cancelRemoval} autoFocus>Cancel</Button>
+          <Button variant="danger" disabled={removing} onClick={() => void confirmRemoval()}>{removing ? 'Removing…' : 'Remove'}</Button>
+        </div>
+      </div>
     </Modal>}
   </>
 }
 
-function SelectionRow({ row, index, periods, disabled, error, onUpdate, onCreate, onRemove }: {
-  row: Row; index: number; periods: AcademicPeriod[]; disabled: boolean; error?: string
-  onUpdate: (patch: Partial<Row>) => void; onCreate: () => void; onRemove: () => void
-}) {
-  const { periodId, refresh } = row
-  const period = periods.find(({ id }) => id === periodId)
-  const load = useCallback((signal: AbortSignal) => periodId ? api.courseOptions(periodId, signal) : Promise.resolve([]), [periodId])
-  const options = useWorkspaceData(load, false, refresh)
-  const available = options.data ?? []
-  return <article className="selection-row">
-    <header className="row-title"><strong>Course selection {index + 1}</strong>
-      <Button variant="secondary" disabled={disabled} onClick={onRemove} aria-label={`Remove course selection ${index + 1}`}><Trash2 />Remove</Button>
-    </header>
-    <div className="form-row three"><PeriodFields periods={periods} value={period ?? periods[0]} disabled={disabled}
-      onChange={(next) => onUpdate({ periodId: next.id, courseId: '', course: undefined })} /></div>
-    <label>Course offering<select value={row.courseId} disabled={disabled || !options.data} onChange={(event) => {
-      const course = available.find(({ id }) => id === event.target.value)
-      onUpdate({ courseId: course?.id ?? '', course })
-    }}>
-      <option value="">{options.error ? 'Course offerings unavailable' : options.data
-        ? (available.length ? 'Choose a course' : 'No offerings in this period') : 'Loading course offerings…'}</option>
-      {row.courseId && !available.some(({ id }) => id === row.courseId) &&
-        <option value={row.courseId}>{row.course ? `${row.course.code} · ${row.course.title}` : 'Course unavailable'}</option>}
-      {available.map(({ id, code, title }) => <option key={id} value={id}>{code} · {title}</option>)}
-    </select></label>
-    {options.error && <p role="alert">{options.error} <Button variant="secondary" onClick={options.retry}>Retry courses</Button></p>}
-    {error && <p className="form-error" role="alert">{error}</p>}
-    <Button variant="secondary" disabled={disabled || !period} onClick={onCreate}><Plus />Create course</Button>
-  </article>
+function CourseOfferingLabel({ course }: { course: CourseOption }) {
+  return <span className="lecturer-course-label">
+    <strong><span className="lecturer-course-code">{course.code}</span>{' '}{course.title}</strong>
+    <small>{periodLabel(course)}</small>
+  </span>
 }

@@ -5,6 +5,7 @@ import { useApp } from '../../context/AppContext'
 import { api } from '../../services/api'
 import { WorkspaceError } from '../../services/workspaceService'
 import type { Course } from '../../types/domain'
+import { featureBackState } from '../../utils/featureNavigation'
 import { extractorPath } from './navigation'
 
 export default function CancelConfirmation({ course }: { course: Course }) {
@@ -31,7 +32,7 @@ export default function CancelConfirmation({ course }: { course: Course }) {
     try {
       await api.cancelConfirmation(setId, expectedRevision)
       invalidate()
-      navigate(extractorPath(course.id), { state: { confirmationReopened: true } })
+      navigate(extractorPath(course.id), { state: { ...featureBackState('/extractor'), confirmationReopened: true } })
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not cancel the confirmation.')
       setConflict(failure instanceof WorkspaceError && failure.status === 409)

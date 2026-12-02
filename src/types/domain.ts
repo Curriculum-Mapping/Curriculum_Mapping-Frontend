@@ -20,6 +20,12 @@ export interface AcademicPeriod {
   term: number
 }
 
+export interface AcademicPeriodInput {
+  startYear: number
+  studyYear: number
+  term: number
+}
+
 export interface Syllabus {
   id: string
   fileName: string
@@ -106,6 +112,8 @@ export interface Course {
   reviewRevision?: number
   latestConfirmedSet?: ConfirmedSet
   latestExtraction?: ExtractionRun
+  detectedSyllabusTitle?: string | null
+  reviewSourceSyllabusTitle?: string | null
   history?: SyllabusHistory[]
   confirmedBy?: string
   confirmedAt?: string

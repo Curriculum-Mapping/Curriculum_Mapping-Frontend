@@ -311,6 +311,9 @@ svg {
 .topbar b {
   color: #cbd5e1;
 }
+.topbar-location {
+  min-width: 0;
+}
 .top-actions {
   gap: 12px !important;
 }
@@ -1364,6 +1367,16 @@ svg {
   }
   .topbar {
     padding-left: 62px;
+    padding-right: 16px;
+  }
+  .topbar-location > span,
+  .topbar-location > b {
+    display: none;
+  }
+  .topbar-location > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .period-chip {
     display: none;

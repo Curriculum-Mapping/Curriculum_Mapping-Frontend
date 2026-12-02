@@ -208,6 +208,9 @@
 .extractor-notice--success { background: var(--success-bg); color: var(--success-ink); border-color: var(--success-line); }
 .extractor-notice a { font-weight: 700; }
 .extractor-notice ul { padding-inline-start: 17px; }
+.extractor-title-comparison { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-block: 8px; }
+.extractor-title-comparison dt { font-size: var(--text-caption); }
+.extractor-title-comparison dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .extractor .extractor-text-button {
   display: block;
   margin-top: 5px;

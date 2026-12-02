@@ -1,17 +1,16 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useApp } from '../../../context/AppContext'
-import type { AcademicPeriod, Course, CourseInput } from '../../../types/domain'
+import type { Course, CourseInput } from '../../../types/domain'
 import PeriodFields from './PeriodFields'
 
-export default function CourseForm({ course, fixedPeriod, onCancel, onSave }: {
+export default function CourseForm({ course, onCancel, onSave }: {
   course?: Course
-  fixedPeriod?: AcademicPeriod
   onCancel: () => void
   onSave: (input: CourseInput) => Promise<void>
 }) {
   const { periods } = useApp()
-  const [period, setPeriod] = useState(course?.period ?? fixedPeriod)
+  const [period, setPeriod] = useState(course?.period)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
@@ -38,7 +37,7 @@ export default function CourseForm({ course, fixedPeriod, onCancel, onSave }: {
   return <form className="form-grid" onSubmit={submit}>
     <label>Course Code <span>*</span><input name="code" defaultValue={course?.code} placeholder="e.g. CS344" required maxLength={32}/></label>
     <label>Course Title <span>*</span><input name="title" defaultValue={course?.title} placeholder="e.g. Cloud Computing & Microservices" required maxLength={191}/></label>
-    <div className="form-row three"><PeriodFields periods={periods.length ? periods : period ? [period] : []} value={period ?? periods[0]} disabled={Boolean(course || fixedPeriod)} onChange={setPeriod} /></div>
+    <div className="form-row three"><PeriodFields periods={periods.length ? periods : period ? [period] : []} value={period ?? periods[0]} disabled={Boolean(course)} onChange={setPeriod} /></div>
     <div className="form-row">
       <label>Credits <span>*</span><input name="credits" type="number" min="1" max="10" step="0.5" defaultValue={course?.credits ?? 3} required/></label>
       <label>Study Hours <span>*</span><input name="studyHours" type="number" min="1" max="300" step="1" defaultValue={course?.studyHours ?? 60} required/></label>
