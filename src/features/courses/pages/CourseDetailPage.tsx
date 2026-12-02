@@ -54,8 +54,8 @@ function CourseDetail({ course, section }: { course: Course; section: CourseSect
     { id: 'history', label: 'History' },
   ]
 
-  async function save({ code, title, credits, studyHours, description }: CourseInput) {
-    await api.updateCourse(course.id, { code, title, credits, studyHours, description })
+  async function save({ code, title, credits, studyHours, description, specializationIds }: CourseInput) {
+    await api.updateCourse(course.id, { code, title, credits, studyHours, description, specializationIds })
     setEditing(false)
     invalidate()
   }
@@ -88,7 +88,7 @@ function CourseDetail({ course, section }: { course: Course; section: CourseSect
       </button>)}
     </nav>
     <section id="course-tab-content" className="workspace-tab-panel panel" role="tabpanel" aria-labelledby={'course-tab-' + tab}>
-      {tab === 'syllabus' && (course.syllabus ? <>
+      {tab === 'syllabus' && (course.syllabus && course.syllabus.type !== 'MANUAL' ? <>
         <header className="workspace-section-header">
           <div><h2>Current syllabus</h2><p>Source for the current extraction and review.</p></div>
           <Link className="button secondary" to={reviewLink}>Preview or replace syllabus</Link>
@@ -98,8 +98,9 @@ function CourseDetail({ course, section }: { course: Course; section: CourseSect
           <small>Preview {course.syllabus.preparationStatus?.toLowerCase() ?? 'unavailable'}</small>
           <small>Extraction {course.latestExtraction?.status.toLowerCase() ?? 'has not started'}</small>
         </div></div>
-      </> : <EmptyState compact icon={<FileText />} title="No syllabus uploaded" description="Choose a PDF or DOCX in the extractor."
-        action={<Link className="button primary" to={reviewLink}>Upload syllabus</Link>} />)}
+      </> : <EmptyState compact icon={<FileText />} title="No syllabus uploaded"
+        description={course.syllabus?.type === 'MANUAL' ? 'The course has a manual CLO review.' : 'Upload a syllabus or enter CLOs in Extractor.'}
+        action={<Link className="button primary" to={reviewLink}>Open Extractor</Link>} />)}
       {tab === 'confirmed' && (currentSet ? <>
         <header className="workspace-section-header"><div><h2>Confirmed CLOs</h2><p>Version {currentSet.versionNumber} · {currentSet.items.length} outcomes</p></div>
           <div className="workspace-section-actions"><ConfirmedExports setId={currentSet.id} className="button secondary" /><CancelConfirmation key={currentSet.id} course={course} /></div>
@@ -113,7 +114,8 @@ function CourseDetail({ course, section }: { course: Course; section: CourseSect
         </div>
         <Link className="button secondary" to={reviewLink}>{course.draft ? 'Continue review' : 'Open extractor'}</Link>
       </header>}
-      {tab === 'history' && <CourseHistory courseId={course.id} currentSyllabusId={course.syllabus?.id} coordinator={coordinator} />}
+      {tab === 'history' && <CourseHistory courseId={course.id} currentSyllabusId={course.syllabus?.id}
+        coordinator={coordinator} teaching={course.teachingLecturers} />}
     </section>
     {editing && <Modal title="Edit Course Metadata" onClose={() => setEditing(false)}><CourseForm course={course} onCancel={() => setEditing(false)} onSave={save} /></Modal>}
     {deleting && <DeleteCourseDialog course={course} onCancel={() => setDeleting(false)}

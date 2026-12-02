@@ -26,11 +26,12 @@ export default function CoursesOverviewPage() {
   const load = useCallback(async (signal: AbortSignal) => {
     const query = courseQuery(filters)
     const [courses, overview] = await Promise.all([
-      api.listCourses({ ...query, page, pageSize }, signal), api.overview(query, signal),
+      api.listCourses({ ...query, sort: 'studyYear', page, pageSize }, signal), api.overview(query, signal),
     ])
     return { courses, overview }
   }, [filters, page])
   const { data, error, retry } = useWorkspaceData(load)
+  const lecturers = useWorkspaceData(api.lecturers)
   const metrics = data?.overview
   const total = metrics?.totalCourses ?? 0
   const syllabusCount = metrics?.withSyllabus ?? 0
@@ -51,8 +52,8 @@ export default function CoursesOverviewPage() {
     setStatus(`Academic period created. ${periodLabel({ period })}`)
   }
 
-  async function editCourse(course: CourseSummary, { code, title, credits, studyHours, description }: CourseInput) {
-    await api.updateCourse(course.id, { code, title, credits, studyHours, description })
+  async function editCourse(course: CourseSummary, { code, title, credits, studyHours, description, specializationIds }: CourseInput) {
+    await api.updateCourse(course.id, { code, title, credits, studyHours, description, specializationIds })
     setCourseAction(undefined)
     setStatus(`${code} updated.`)
     invalidate()
@@ -74,6 +75,7 @@ export default function CoursesOverviewPage() {
           title="Curriculum Courses Overview"
           description="Track syllabus availability and Course Learning Outcome preparation across academic periods."
           action={<div className="workspace-section-actions">
+            <Link className="button secondary" to="/mapper" state={{ openPloCatalog: true }}>Manage PLOs</Link>
             <Link className="button secondary" to="/course-overview/new-major"><Building2 /> New major</Link>
             <Button variant="secondary" onClick={() => { setStatus(''); setModal('period') }}><CalendarDays />New academic period</Button>
             <Button disabled={!periods.length} onClick={() => { setStatus(''); setModal('course') }}><Plus />New Course</Button>
@@ -96,7 +98,9 @@ export default function CoursesOverviewPage() {
           </div>
           <div className="pipeline-legend"><span className="green">Confirmed</span><span className="amber">Awaiting review</span><span className="blue">Syllabus uploaded</span><span>No syllabus</span></div>
         </section>}
-        <CourseFilters value={filters} onChange={(next) => { setFilters(next); setPage(1) }} resultCount={data?.courses.total} />
+        <CourseFilters value={filters} onChange={(next) => { setFilters(next); setPage(1) }}
+          resultCount={data?.courses.total} lecturers={lecturers.data} />
+        {lecturers.error && <p role="alert">{lecturers.error}{' '}<Button variant="secondary" onClick={lecturers.retry}>Retry lecturers</Button></p>}
         {error ? <p role="alert">{error} <button type="button" onClick={retry}>Try again</button></p>
         : !data ? <p role="status">Loading courses…</p> : data.courses.total ? (
           <><CourseYearGroups courses={data.courses.items} section="/course-overview" actions={(course) =>

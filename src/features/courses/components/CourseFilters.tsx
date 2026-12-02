@@ -9,9 +9,10 @@ interface CourseFiltersProps {
   resultCount?: number
   showStatus?: boolean
   value: Filters
+  lecturers?: Array<{ id: string; displayName: string }>
 }
 
-export default function CourseFilters({ value, onChange, resultCount, showStatus = true }: CourseFiltersProps) {
+export default function CourseFilters({ value, onChange, resultCount, showStatus = true, lecturers }: CourseFiltersProps) {
   const { periods } = useApp()
   const years = new Map(periods.map((period) => [period.academicYearId, period.academicYear]))
   const yearPeriods = periods.filter((period) => !value.academicYearId || period.academicYearId === value.academicYearId)
@@ -38,13 +39,17 @@ export default function CourseFilters({ value, onChange, resultCount, showStatus
           {hasFilters && <button type="button" onClick={() => onChange(emptyFilters)}><RotateCcw />Clear filters</button>}
         </div>
       </header>
-      <div className="course-filter-grid">
+      <div className={`course-filter-grid${lecturers?.length ? ' course-filter-grid--lecturers' : ''}`}>
         <label className="course-filter-search"><span>Search</span><div><Search /><input value={value.query} onChange={(event) => set('query', event.target.value)} placeholder="Course code or title" /></div></label>
         <label><span>Academic year</span><select value={value.academicYearId} onChange={(event) => set('academicYearId', event.target.value)}><option value="">All years</option>{Array.from(years, ([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
         <label><span>Study year</span><select value={value.studyYear} onChange={(event) => set('studyYear', event.target.value)}><option value="">All years</option>{studyYears.map((year) => <option value={year} key={year}>Year {year}</option>)}</select></label>
         <label><span>Term</span><select value={value.term} onChange={(event) => set('term', event.target.value)}><option value="">All terms</option>{terms.map((term) => <option value={term} key={term}>Term {term}</option>)}</select></label>
         {showStatus && <label><span>Course status</span><select value={value.status} onChange={(event) => set('status', event.target.value as Filters['status'])}>
           <option value="">All statuses</option>{Object.entries(statusLabels).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
+        </select></label>}
+        {Boolean(lecturers?.length) && <label><span>Lecturer</span><select value={value.lecturerId ?? ''}
+          onChange={(event) => set('lecturerId', event.target.value)}><option value="">All lecturers</option>
+          {lecturers?.map(({ id, displayName }) => <option key={id} value={id}>{displayName}</option>)}
         </select></label>}
       </div>
     </section>

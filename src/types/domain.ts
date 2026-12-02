@@ -32,7 +32,7 @@ export interface Syllabus {
   version: number
   uploadedBy?: string
   uploadedAt: string
-  type: 'PDF' | 'DOCX'
+  type: 'PDF' | 'DOCX' | 'MANUAL'
   preparationStatus?: 'PENDING' | 'READY' | 'FAILED'
 }
 
@@ -96,14 +96,11 @@ export interface SyllabusHistory {
   extractionRuns: ExtractionRun[]
 }
 
-export interface Course {
+export interface Course extends CourseMetadata {
   id: string
-  code: string
-  title: string
-  credits: number
-  studyHours: number
-  description: string | null
   period: AcademicPeriod
+  preferredSpecializationId?: string | null
+  teachingLecturers?: TeachingLecturer[]
   status: CourseStatus
   syllabus?: Syllabus
   confirmedOutcomes: string[]
@@ -120,10 +117,13 @@ export interface Course {
   updatedAt?: string
 }
 
-export type CourseSummary = Pick<Course, 'id' | 'code' | 'title' | 'credits' | 'studyHours' | 'description' | 'period' | 'status' | 'updatedAt'> & {
+export type CourseSummary = Pick<Course, keyof CourseMetadata | 'id' | 'period' | 'status' | 'updatedAt' | 'preferredSpecializationId'> & {
   confirmedCloCount: number
+  hasUploadedSyllabus?: boolean
   preparationStatus?: Syllabus['preparationStatus'] | null
 }
+
+export type TeachingLecturer = { id: string; displayName: string; preferredSpecialization?: { id: string; code: string; name: string } | null }
 
 export type ActivityType = 'COURSE_CREATED' | 'COURSE_UPDATED' | 'COURSE_DELETED' | 'SYLLABUS_UPLOADED' | 'EXTRACTION_COMPLETED' | 'RESCAN_COMPLETED' | 'DRAFT_SAVED' | 'CLOS_CONFIRMED' | 'CLOS_CONFIRMATION_CANCELLED' | 'CLOS_EXPORTED'
 
@@ -149,6 +149,7 @@ export interface CourseMetadata {
   credits: number
   studyHours: number
   description: string | null
+  specializationIds?: string[]
 }
 
 export interface CourseInput extends CourseMetadata {

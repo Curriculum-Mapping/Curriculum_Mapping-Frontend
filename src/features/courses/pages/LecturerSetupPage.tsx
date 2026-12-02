@@ -7,17 +7,20 @@ import { api, listAllCourses } from '../../../services/api'
 import { useWorkspaceData } from '../../../services/useWorkspaceData'
 import type { CourseOption } from '../../../services/workspaceService'
 import { periodLabel } from '../../../utils/courses'
+import { programApi, type Specialization } from '../../majors/api'
 import '../courses.css'
 
 type SavedCourse = { id: string; course?: CourseOption }
 
 export default function LecturerSetupPage({ manage = false }: { manage?: boolean }) {
   const load = useCallback(async (signal: AbortSignal) => {
-    const [offerings, selection, scopedCourses] = await Promise.all([
+    const [offerings, selection, scopedCourses, majors] = await Promise.all([
       api.courseOptions(undefined, signal), api.selections(signal), manage ? listAllCourses({}, signal) : Promise.resolve([]),
+      programApi.specializations(signal),
     ])
     const byId = new Map([...offerings, ...scopedCourses].map((course) => [course.id, course]))
-    return { offerings, saved: selection.courseIds.map((id) => ({ id, course: byId.get(id) })) }
+    return { offerings, majors, preferences: selection.preferredSpecializations ?? {},
+      saved: selection.courseIds.map((id) => ({ id, course: byId.get(id) })) }
   }, [manage])
   const { data, error, retry } = useWorkspaceData(load, false)
 
@@ -25,15 +28,20 @@ export default function LecturerSetupPage({ manage = false }: { manage?: boolean
     <PageHeader eyebrow={manage ? 'Course workspace' : 'Lecturer course access'} title={manage ? 'Manage my courses' : 'Choose your courses'}
       description={manage ? 'Choose which course offerings appear in your workspace.' : 'Choose at least one course offering in your program to open your workspace.'} />
     {error ? <p role="alert">{error} <Button variant="secondary" onClick={retry}>Try again</Button></p>
-      : data ? <SelectionForm key={String(manage)} manage={manage} offerings={data.offerings} initialSaved={data.saved} />
+      : data ? <SelectionForm key={String(manage)} manage={manage} offerings={data.offerings} initialSaved={data.saved}
+        majors={data.majors} initialPreferences={data.preferences} />
         : <p role="status">Loading course offerings…</p>}
   </section>
 }
 
-function SelectionForm({ manage, offerings, initialSaved }: { manage: boolean; offerings: CourseOption[]; initialSaved: SavedCourse[] }) {
+function SelectionForm({ manage, offerings, initialSaved, majors, initialPreferences }: {
+  manage: boolean; offerings: CourseOption[]; initialSaved: SavedCourse[]; majors: Specialization[]; initialPreferences: Record<string, string>
+}) {
   const { invalidate, selectionSaved } = useApp()
   const navigate = useNavigate()
   const [saved, setSaved] = useState(initialSaved)
+  const [preferences, setPreferences] = useState(initialPreferences)
+  const [newPreferences, setNewPreferences] = useState<Record<string, string>>({})
   const [chosen, setChosen] = useState<string[]>([])
   const [query, setQuery] = useState('')
   const [year, setYear] = useState('')
@@ -92,13 +100,16 @@ function SelectionForm({ manage, offerings, initialSaved }: { manage: boolean; o
     setStatus('')
     setPending(true)
     try {
-      const selection = manage ? await api.addSelections(chosen) : await api.saveSelections([...savedIds, ...chosen])
+      const selectedPreferences = Object.fromEntries(chosen.filter((id) => newPreferences[id]).map((id) => [id, newPreferences[id]]))
+      const selection = manage ? await api.addSelections(chosen, selectedPreferences) : await api.saveSelections([...savedIds, ...chosen], selectedPreferences)
       selectionSaved(selection)
       if (manage) {
         const known = new Map(saved.map((entry) => [entry.id, entry]))
         for (const course of offerings) known.set(course.id, { id: course.id, course })
         setSaved(selection.courseIds.map((id) => known.get(id) ?? { id }))
+        setPreferences(selection.preferredSpecializations ?? {})
         setChosen([])
+        setNewPreferences({})
         setStatus(chosen.length === 1 ? 'Course added to your workspace.' : `${chosen.length} courses added to your workspace.`)
       } else {
         navigate('/course-workspace', { replace: true })
@@ -110,8 +121,26 @@ function SelectionForm({ manage, offerings, initialSaved }: { manage: boolean; o
     }
   }
 
+  async function savePreference(courseId: string, specializationId: string) {
+    if (busy) return
+    setError('')
+    setStatus('')
+    setPending(true)
+    try {
+      const selection = await api.addSelections([courseId], { [courseId]: specializationId || null })
+      setPreferences(selection.preferredSpecializations ?? {})
+      selectionSaved(selection)
+      setStatus('Major preference saved.')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not save your major preference.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   return <>
     {status && <p className="lecturer-course-feedback" role="status"><Check size={16} aria-hidden="true" />{status}</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
     <div className={manage ? 'manage-courses-layout' : undefined}>
       {manage && <section className="lecturer-course-panel panel" aria-labelledby="saved-courses-title">
         <header className="lecturer-course-panel-heading">
@@ -120,7 +149,11 @@ function SelectionForm({ manage, offerings, initialSaved }: { manage: boolean; o
         </header>
         {saved.length ? <ul className="lecturer-course-list lecturer-course-saved-list">
           {saved.map((entry) => <li key={entry.id}>
-            {entry.course ? <CourseOfferingLabel course={entry.course} /> : <strong>Course offering unavailable</strong>}
+            {entry.course ? <div className="lecturer-course-choice">
+              <CourseOfferingLabel course={entry.course} />
+              <MajorPreference course={entry.course} majors={majors} value={preferences[entry.id]} disabled={busy}
+                onChange={(id) => void savePreference(entry.id, id)} />
+            </div> : <strong>Course offering unavailable</strong>}
             <Button variant="ghost" className="lecturer-course-remove" disabled={busy} onClick={() => requestRemoval(entry)}
               aria-label={entry.course ? `Remove ${entry.course.code} · ${periodLabel(entry.course)}` : 'Remove unavailable course'}>
               <Trash2 aria-hidden="true" />Remove
@@ -154,17 +187,18 @@ function SelectionForm({ manage, offerings, initialSaved }: { manage: boolean; o
               <input type="checkbox" disabled={busy} checked={chosen.includes(course.id)} onChange={(event) => toggleCourse(course.id, event.target.checked)} />
               <CourseOfferingLabel course={course} />
             </label>
+            {chosen.includes(course.id) && <MajorPreference course={course} majors={majors} value={newPreferences[course.id]}
+              disabled={busy} onChange={(id) => setNewPreferences((previous) => ({ ...previous, [course.id]: id }))} />}
           </li>)}
         </ul> : <EmptyState compact icon={<BookOpenCheck />} title={available.length ? 'No matching courses' : 'No available course offerings'}
           description={available.length ? 'Try a different search or academic year.' : offerings.length
             ? 'All available offerings are already in your workspace.' : 'Course offerings will appear here when your program coordinator creates them.'} />}
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <footer className="setup-actions lecturer-course-actions">
+        {(!manage || available.length > 0) && <footer className="setup-actions lecturer-course-actions">
           <span role="status">{chosen.length} {manage ? 'new ' : ''}{chosen.length === 1 ? 'offering' : 'offerings'} selected</span>
           <Button disabled={!canSave} onClick={() => void submit()}>
             {pending ? 'Saving…' : manage ? 'Save courses' : 'Save and continue'}
           </Button>
-        </footer>
+        </footer>}
       </section>
     </div>
     {removalTarget && <Modal title="Remove course from your workspace?" onClose={cancelRemoval}>
@@ -179,6 +213,22 @@ function SelectionForm({ manage, offerings, initialSaved }: { manage: boolean; o
       </div>
     </Modal>}
   </>
+}
+
+function MajorPreference({ course, majors, value, disabled, onChange }: {
+  course: CourseOption; majors: Specialization[]; value?: string; disabled: boolean; onChange: (id: string) => void
+}) {
+  const options = majors.filter(({ id }) => course.specializationIds?.includes(id))
+  if (!options.length) return null
+
+  return <label className="lecturer-major-preference">
+    Preferred major
+    <select aria-label={`Preferred major for ${course.code} · ${periodLabel(course)}`} disabled={disabled}
+      value={options.some(({ id }) => id === value) ? value : ''} onChange={(event) => onChange(event.target.value)}>
+      <option value="">No preference</option>
+      {options.map(({ id, name, code }) => <option key={id} value={id}>{name} ({code})</option>)}
+    </select>
+  </label>
 }
 
 function CourseOfferingLabel({ course }: { course: CourseOption }) {

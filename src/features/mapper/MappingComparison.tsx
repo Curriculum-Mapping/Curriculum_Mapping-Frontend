@@ -28,11 +28,11 @@ export function PloCoverage({ plos, links, status, majorName, coordinator = fals
           : status === 'NEEDS_REVIEW' ? 'Mapping needs review' : `${plos.length} PLOs · Awaiting saved mapping`}</p></div>
       {coordinator && plos.length > 6 && <label className="mapper-pc-search">
         <Search size={16} aria-hidden="true" />
-        <span className="mapper-sr-only">Find a major PLO</span>
+        <span className="mapper-sr-only">Find a PLO</span>
         <input type="search" placeholder="Find a PLO" value={query} onChange={(event) => setQuery(event.target.value)} />
       </label>}
     </header>
-    {!plos.length ? <p className="mapper-muted">Add a PLO to the major catalog to make it available to every course.</p>
+    {!plos.length ? <p className="mapper-muted">Add a PLO to the selected catalog to review course coverage.</p>
       : !visible.length ? <p className="mapper-muted">No PLOs match your search.</p>
       : <ul className={`mapper-list${coordinator ? ' mapper-major-coverage' : ''}`}>{visible.map(({ id, code, statement }) => {
       const count = links.filter(({ ploId }) => ploId === id).length
@@ -102,7 +102,7 @@ export function MappingComparison({ confirmed, plos, links, suggestions, editabl
           {editable && available.length > 0 && <label className="mapper-add">
             <span className="mapper-sr-only">Add a PLO for {label}</span>
             <select value="" disabled={busy} onChange={(event) => addLink({ cloId: clo.id, ploId: event.target.value, reason: '' })}>
-              <option value="" disabled>Add a major PLO</option>
+              <option value="" disabled>Add a PLO</option>
               {available.map(({ id, code, statement }) => <option key={id} value={id}>{code} · {statement}</option>)}
             </select>
           </label>}

@@ -4,19 +4,23 @@
  */
 :root {
   /* Brand */
-  --brand-primary: #2563eb;
-  --brand-primary-hover: #1d4ed8;
-  --brand-primary-strong: #004ac6;
-  --brand-primary-soft: #e5eeff;
-  --brand-primary-subtle: #eff6ff;
-  --brand-primary-border: #bfdbfe;
-  --brand-focus-ring: #2563eb;
+  --brand-primary: #14284c;
+  --brand-primary-hover: #233d66;
+  --brand-primary-ink: var(--brand-primary);
+  --brand-primary-soft: #e7edf6;
+  --brand-primary-subtle: #f1f4f9;
+  --brand-primary-border: #c7d3e5;
+  --brand-secondary: #f88d2a;
+  --brand-secondary-soft: #fff2e6;
+  --brand-secondary-border: #f0c49d;
+  --brand-secondary-ink: #82410c;
+  --brand-focus-ring: var(--brand-primary);
 
   /* Semantic colors */
   --color-success: #047857;
   --color-warning: #854d0e;
   --color-danger: #be123c;
-  --color-info: #1e40af;
+  --color-info: var(--brand-primary-ink);
 
   /* Font families */
   --font-body: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -43,16 +47,20 @@
 
   /* Legacy aliases: existing screens inherit the configurable brand */
   --blue: var(--brand-primary);
-  --blue-dark: var(--brand-primary-strong);
-  --blue-soft: var(--brand-primary-soft);
-}
-
-.app-shell {
+  --blue-dark: var(--brand-primary-ink);
   --blue-soft: var(--brand-primary-soft);
 }
 
 .app-shell[data-theme='dark'] {
-  --brand-primary-soft: #172554;
-  --brand-primary-subtle: #122b50;
-  --brand-primary-border: #284876;
+  --brand-primary-ink: #d8e4f7;
+  --brand-primary-soft: #203453;
+  --brand-primary-subtle: #182741;
+  --brand-primary-border: #455b7f;
+  --brand-secondary-soft: #392719;
+  --brand-secondary-border: #815435;
+  --brand-secondary-ink: #ffc28a;
+  --brand-focus-ring: var(--brand-secondary);
+  --blue-dark: var(--brand-primary-ink);
+  --blue-soft: var(--brand-primary-soft);
+  --color-info: var(--brand-primary-ink);
 }

@@ -14,6 +14,9 @@ export interface Page<T> extends PaginationQuery {
 }
 
 export interface CourseQuery {
+  sort?: 'studyYear'
+  specializationId?: string
+  lecturerId?: string
   academicYearId?: string
   academicPeriodId?: string
   studyYear?: number
@@ -39,9 +42,12 @@ export interface ActivityQuery extends PaginationQuery {
   to?: string
 }
 
-export type CourseOption = Pick<Course, 'id' | 'code' | 'title' | 'period'>
+export type CourseOption = Pick<Course, 'id' | 'code' | 'title' | 'period' | 'specializationIds'>
 export type HistoryVersion = Omit<SyllabusHistory, 'confirmedSets' | 'extractionRuns'> & {
-  confirmedSets: Array<Pick<ConfirmedSet, 'id' | 'versionNumber' | 'confirmedAt' | 'confirmedByName' | 'cancelledAt' | 'cancelledByName' | 'isActive'> & { confirmedCloCount: number }>
+  isCurrent?: boolean
+  uploadedById?: string
+  uploadedByRole?: Profile['role']
+  confirmedSets: Array<Pick<ConfirmedSet, 'id' | 'versionNumber' | 'confirmedAt' | 'confirmedByName' | 'cancelledAt' | 'cancelledByName' | 'isActive'> & { confirmedCloCount: number; confirmedById?: string }>
   extractionRuns: Array<Pick<ExtractionRun, 'id' | 'status' | 'createdAt' | 'requestedByName'>>
 }
 
@@ -58,6 +64,7 @@ export class WorkspaceError extends Error {
 
 export interface CourseSelection {
   courseIds: string[]
+  preferredSpecializations?: Record<string, string>
   hasCompletedOnboarding: boolean
 }
 
@@ -69,8 +76,9 @@ export interface WorkspaceService {
   createAcademicPeriod(input: AcademicPeriodInput): Promise<AcademicPeriod>
   courseOptions(periodId?: string, signal?: AbortSignal): Promise<CourseOption[]>
   selections(signal?: AbortSignal): Promise<CourseSelection>
-  saveSelections(courseIds: string[]): Promise<CourseSelection>
-  addSelections(courseIds: string[]): Promise<CourseSelection>
+  saveSelections(courseIds: string[], preferredSpecializations?: Record<string, string | null>): Promise<CourseSelection>
+  addSelections(courseIds: string[], preferredSpecializations?: Record<string, string | null>): Promise<CourseSelection>
+  lecturers(signal?: AbortSignal): Promise<Array<{ id: string; displayName: string }>>
   removeSelection(courseId: string): Promise<void>
   confirmedSet(id: string, signal?: AbortSignal): Promise<ConfirmedSet>
   listCourses(query: CourseQuery & PaginationQuery, signal?: AbortSignal): Promise<Page<CourseSummary>>
@@ -87,6 +95,7 @@ export interface WorkspaceService {
   queueExtraction(syllabusId: string, idempotencyKey: string): Promise<Pick<ExtractionRun, 'id' | 'status'>>
   extraction(extractionId: string, signal?: AbortSignal): Promise<ExtractionRun>
   saveReview(syllabusId: string, input: ReviewInput, confirm: boolean): Promise<{ revision: number }>
+  startManualReview(courseId: string, input: ReviewInput, confirm: boolean): Promise<{ revision: number; syllabus: Syllabus }>
   cancelConfirmation(setId: string, expectedRevision: number): Promise<{ revision: number }>
   exportConfirmed(confirmedSetId: string, format: 'csv' | 'json'): Promise<void>
 }

@@ -16,18 +16,19 @@
     @apply shadow-sm;
   }
 
-  .ui-button--primary:hover {
+  .ui-button--primary:hover:not(:disabled) {
     background: var(--brand-primary-hover);
   }
 
   .ui-button--secondary {
     background: var(--panel);
-    border-color: var(--line);
-    color: var(--body);
+    border-color: var(--brand-primary-border);
+    color: var(--brand-primary-ink);
   }
 
-  .ui-button--secondary:hover {
-    @apply border-slate-400;
+  .ui-button--secondary:hover:not(:disabled) {
+    background: var(--brand-primary-subtle);
+    border-color: var(--brand-primary-ink);
   }
 
   .ui-button--ghost {
@@ -110,8 +111,8 @@
   }
 
   .ui-pagination button:hover:not(:disabled) {
-    border-color: var(--brand-primary);
-    color: var(--brand-primary);
+    border-color: var(--brand-primary-ink);
+    color: var(--brand-primary-ink);
   }
 
   .ui-pagination button:disabled {
@@ -136,15 +137,11 @@
   align-self: start;
   border: 0;
   padding: 4px 0;
-  color: var(--brand-primary);
+  color: var(--brand-primary-ink);
   font-size: var(--text-sm);
   font-weight: 700;
 }
 
 .ui-back-button:hover {
   text-decoration: underline;
-}
-
-.app-shell[data-theme='dark'] .ui-button.ui-back-button {
-  color: #93c5fd;
 }

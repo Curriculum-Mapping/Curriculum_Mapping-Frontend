@@ -6,6 +6,7 @@
   gap: 12px;
 }
 .mapper-course-bar, .mapper-toolbar, .mapper-save-bar, .mapper-linked-header { justify-content: space-between; }
+.mapper .mapper-course-bar { align-items: end; }
 .mapper-course-bar .extractor-course-picker { flex: 1 1 260px; }
 .mapper-coordinator-header {
   display: flex;
@@ -26,6 +27,11 @@
   letter-spacing: -.035em;
 }
 .mapper-coordinator-header p { margin-top: 5px; color: var(--muted); font-size: var(--text-sm); }
+.mapper-scope-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; min-width: 0; }
+.mapper-scope-field { display: grid; gap: 5px; min-width: 0; font-size: var(--text-body); font-weight: 600; }
+.mapper-scope-select { display: grid; align-items: center; min-width: 0; width: min(16rem, 100%); }
+.mapper .mapper-scope-select select { grid-area: 1 / 1; appearance: none; padding-inline-end: 32px; }
+.mapper-scope-select svg { grid-area: 1 / 1; justify-self: end; margin-inline-end: 10px; pointer-events: none; }
 .mapper-directory {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -239,6 +245,16 @@
 }
 .mapper-catalog::backdrop { background: #0f172a80; }
 .mapper-catalog > header { border-bottom: 1px solid var(--line); }
+.mapper-catalog-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.mapper-catalog-message { padding: 18px; }
 .mapper-catalog-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
