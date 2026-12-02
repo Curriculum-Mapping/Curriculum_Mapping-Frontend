@@ -6,9 +6,9 @@ import { useApp } from '../context/AppContext'
 const items = [
   { to: '/setup/courses', label: 'Course setup', icon: BookOpenCheck, setupOnly: true },
   { to: '/course-overview', label: 'Courses Overview', icon: LayoutGrid, coordinator: true },
-  { to: '/course-workspace', label: 'Course Workspace', icon: FolderKanban },
+  { to: '/course-workspace', label: 'Course Workspace', icon: FolderKanban, lecturer: true },
   { to: '/extractor', label: 'Extractor', icon: ScanText },
-  { label: 'Mapper', icon: Workflow, disabled: true, availableDuringSetup: true },
+  { to: '/mapper', label: 'Mapper', icon: Workflow },
   { to: '/manage-courses', label: 'Manage my courses', icon: Settings2, lecturer: true },
   { to: '/activities', label: 'Activities', icon: Activity, coordinator: true },
   { to: '/account', label: 'Account & Preference', icon: UserCog, availableDuringSetup: true },
@@ -42,9 +42,8 @@ export default function WorkspaceLayout({ home }: { home: string }) {
     <aside id="workspace-sidebar" className={`sidebar ${open ? 'open' : ''}`}>
       <div className="sidebar-main">
         <Link className="brand" to={home} onClick={() => setOpen(false)}><span className="brand-mark">C</span><span><strong>Curriculum Mapping</strong><small>CADT IDT · Group 15</small></span></Link>
-        <nav aria-label="Workspace menu">{visible.map(({ to, label, icon: Icon, disabled }) => disabled || !to
-          ? <span key={label} className="nav-item disabled" aria-disabled="true" title="Coming later"><Icon/><span>{label}<small>Coming later</small></span></span>
-          : <NavLink key={to} to={!coordinator && to === '/course-workspace' ? '/course-workspace?browse=1' : to} className="nav-item" onClick={() => setOpen(false)}><Icon/><span>{label}</span></NavLink>)}</nav>
+        <nav aria-label="Workspace menu">{visible.map(({ to, label, icon: Icon }) =>
+          <NavLink key={to} to={to === '/course-workspace' ? '/course-workspace?browse=1' : to} className="nav-item" onClick={() => setOpen(false)}><Icon/><span>{label}</span></NavLink>)}</nav>
       </div>
       <footer className="sidebar-footer"><span className="avatar">{initials}</span><div><strong>{profile.displayName}</strong><small>{profile.role === 'LECTURER' ? 'Lecturer' : 'Program Coordinator'}</small></div><button onClick={leave} disabled={pending} aria-label="Sign out"><LogOut/></button></footer>
     </aside>

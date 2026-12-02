@@ -1,9 +1,13 @@
 import { GraduationCap } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { CourseSummary } from '../../../types/domain'
+import type { CourseSection } from '../../../utils/courses'
 import '../courses.css'
 import CourseCard from './CourseCard'
 
-export default function CourseYearGroups({ courses }: { courses: CourseSummary[] }) {
+export default function CourseYearGroups({ courses, section, actions }: {
+  courses: CourseSummary[]; section: CourseSection; actions?: (course: CourseSummary) => ReactNode
+}) {
   const grouped = courses.reduce<Map<number, CourseSummary[]>>((result, course) => {
     const items = result.get(course.period.studyYear) ?? []
     result.set(course.period.studyYear, [...items, course])
@@ -22,7 +26,8 @@ export default function CourseYearGroups({ courses }: { courses: CourseSummary[]
             <span>{group.courses.length} {group.courses.length === 1 ? 'course' : 'courses'}</span>
           </header>
           <div className="workspace-course-grid">
-            {group.courses.toSorted((a, b) => a.title.localeCompare(b.title)).map((course) => <CourseCard key={course.id} course={course} />)}
+            {group.courses.toSorted((a, b) => a.title.localeCompare(b.title)).map((course) =>
+              <CourseCard key={course.id} course={course} section={section} actions={actions?.(course)} />)}
           </div>
         </section>
       ))}

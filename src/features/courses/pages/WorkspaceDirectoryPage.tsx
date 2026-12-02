@@ -2,18 +2,15 @@ import { BadgeCheck, BookOpenCheck, CircleAlert, FolderOpen } from 'lucide-react
 import { useCallback, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { EmptyState, PageHeader, Pagination } from '../../../components/ui'
-import { useApp } from '../../../context/AppContext'
 import { api } from '../../../services/api'
 import { useWorkspaceData } from '../../../services/useWorkspaceData'
-import { courseQuery, emptyFilters } from '../../../utils/courses'
+import { courseDetailPath, courseQuery, emptyFilters } from '../../../utils/courses'
 import CourseFilters from '../components/CourseFilters'
 import CourseYearGroups from '../components/CourseYearGroups'
 import '../courses.css'
 
 export default function WorkspaceDirectoryPage() {
   const pageSize = 9
-  const { profile } = useApp()
-  const lecturer = profile?.role === 'LECTURER'
   const [search] = useSearchParams()
   const [filters, setFilters] = useState(emptyFilters)
   const [page, setPage] = useState(1)
@@ -29,11 +26,11 @@ export default function WorkspaceDirectoryPage() {
   const { data, error, retry } = useWorkspaceData(load)
   const summary = useWorkspaceData(loadSummary)
   const hasNoCourses = summary.data?.total === 0
-  if (lecturer && page === 1 && data?.total === 1 && data.items.length &&
+  if (page === 1 && data?.total === 1 && data.items.length &&
       !search.has('browse') && !Object.values(courseQuery(filters)).some(Boolean)) {
-    return <Navigate to={`/course-workspace/${data.items[0].id}`} replace />
+    return <Navigate to={courseDetailPath('/course-workspace', data.items[0].id)} replace />
   }
-  if (lecturer && hasNoCourses && data?.total === 0 && !error) {
+  if (hasNoCourses && data?.total === 0 && !error) {
     return <section className="course-workspace-page">
       <PageHeader eyebrow="Course workspace" title="Your course workspaces"
         description="Select the courses you teach to open their workspaces." />
@@ -62,15 +59,12 @@ export default function WorkspaceDirectoryPage() {
 
       {error ? <p role="alert">{error} <button type="button" onClick={retry}>Try again</button></p>
       : !data ? <p role="status">Loading course workspaces…</p> : data.total ? (
-        <><CourseYearGroups courses={data.items} /><Pagination {...data} onPageChange={setPage} /></>
+        <><CourseYearGroups courses={data.items} section="/course-workspace" /><Pagination {...data} onPageChange={setPage} /></>
       ) : (
         <EmptyState
           icon={<FolderOpen />}
-          title={hasNoCourses ? 'No courses available' : 'No courses match these filters'}
-          description={hasNoCourses
-            ? 'Create a course offering to add it to the workspace.'
-            : 'Clear or adjust the filters to see more course workspaces.'}
-          action={hasNoCourses ? <Link className="button primary" to="/course-overview">Course overview</Link> : undefined}
+          title="No courses match these filters"
+          description="Clear or adjust the filters to see more course workspaces."
         />
       )}
     </section>

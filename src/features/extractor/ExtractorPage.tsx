@@ -129,6 +129,7 @@ function ConfirmedCloView({ course }: { course: Course }) {
             <div className="extractor-confirmed-actions">
               <p>Version {set.versionNumber} · {set.items.length} outcomes</p>
               <ConfirmedExports setId={set.id} className="extractor-button" />
+              <Link className="extractor-button" to={`/mapper?courseId=${encodeURIComponent(course.id)}`}>Open Mapper</Link>
               <CancelConfirmation key={set.id} course={course} />
             </div>
             <ol>{set.items.map((item, index) => <li key={index}><strong>{item.label || `CLO ${index + 1}`}</strong><p>{item.statement}</p></li>)}</ol>

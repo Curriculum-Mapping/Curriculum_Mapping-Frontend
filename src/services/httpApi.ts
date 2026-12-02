@@ -26,7 +26,7 @@ type HistoryDto = { currentSyllabusId: string | null; syllabusVersions: Array<Sy
 }> }
 type ActivityDto = {
   id: string; actor: { displayName: string; email: string }; targetId: string | null
-  course: Pick<CourseDto, 'id' | 'code' | 'title' | 'academicPeriod'>
+  course: Pick<CourseDto, 'id' | 'code' | 'title' | 'academicPeriod'> & { deletedAt?: string | null }
   actionType: ActivityRecord['type']; occurredAt: string
 }
 
@@ -133,7 +133,8 @@ export const httpApi: WorkspaceService = {
     return { ...page, items: page.items.map((event) => ({
       id: event.id, actor: event.actor.displayName, actorEmail: event.actor.email, targetId: event.targetId ?? undefined,
       type: event.actionType, action: '', courseId: event.course.id, courseCode: event.course.code,
-      courseTitle: event.course.title, period: period(event.course.academicPeriod), occurredAt: event.occurredAt,
+      courseTitle: event.course.title, courseDeleted: Boolean(event.course.deletedAt),
+      period: period(event.course.academicPeriod), occurredAt: event.occurredAt,
     })) }
   },
   saveTheme: (theme) => request('/auth/me/preferences', json('PATCH', { theme })),
@@ -143,6 +144,7 @@ export const httpApi: WorkspaceService = {
   async updateCourse(courseId, input) {
     return summary(await request<CourseDto>(`/courses/${id(courseId)}`, json('PATCH', input)))
   },
+  deleteCourse: (courseId) => request(`/courses/${id(courseId)}`, { method: 'DELETE' }),
   async upload(courseId, source) {
     const body = new FormData()
     body.set('file', source)
