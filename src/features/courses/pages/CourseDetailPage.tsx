@@ -1,4 +1,4 @@
-import { BookOpenText, Clock3, Edit3, FileText, GraduationCap, ScanText } from 'lucide-react'
+import { BookOpenText, Clock3, FileText, GraduationCap, ScanText } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { BackButton, Button, EmptyState, Modal } from '../../../components/ui'
@@ -6,39 +6,43 @@ import { useApp } from '../../../context/AppContext'
 import { api, listAllCourses } from '../../../services/api'
 import { useWorkspaceData } from '../../../services/useWorkspaceData'
 import type { Course, CourseInput } from '../../../types/domain'
-import { periodLabel } from '../../../utils/courses'
+import { courseDetailPath, periodLabel } from '../../../utils/courses'
+import type { CourseSection } from '../../../utils/courses'
 import { featureBackState } from '../../../utils/featureNavigation'
 import CancelConfirmation from '../../extractor/CancelConfirmation'
 import { CoursePicker } from '../../extractor/controls'
 import ConfirmedExports from '../../extractor/ConfirmedExports'
 import { extractorPath } from '../../extractor/navigation'
+import CourseCardMenu from '../components/CourseCardMenu'
 import CourseForm from '../components/CourseForm'
 import CourseHistory from '../components/CourseHistory'
 import CourseStatusBadge from '../components/CourseStatusBadge'
+import DeleteCourseDialog from '../components/DeleteCourseDialog'
 import { OutcomeList } from '../components/CourseVersionPreviews'
 import '../courses.css'
 
 type Tab = 'syllabus' | 'confirmed' | 'drafts' | 'history'
 
-export default function CourseDetailPage() {
+export default function CourseDetailPage({ section }: { section: CourseSection }) {
   const { courseId = '' } = useParams()
   const load = useCallback((signal: AbortSignal) => api.courseDetail(courseId, signal), [courseId])
   const { data, error, retry } = useWorkspaceData(load)
   return <section className="course-detail-page">
-    <BackButton feature="/course-workspace" />
+    <BackButton feature={section} />
     {error ? <EmptyState icon={<FileText />} title="Course unavailable" description={error}
       action={<Button variant="secondary" onClick={retry}>Try again</Button>} />
-      : data ? <CourseDetail key={courseId} course={data} /> : <p role="status">Loading course workspace…</p>}
+      : data ? <CourseDetail key={courseId} course={data} section={section} /> : <p role="status">Loading course details…</p>}
   </section>
 }
 
-function CourseDetail({ course }: { course: Course }) {
+function CourseDetail({ course, section }: { course: Course; section: CourseSection }) {
   const { profile, invalidate } = useApp()
   const navigate = useNavigate()
   const loadCourses = useCallback((signal: AbortSignal) => listAllCourses({}, signal), [])
   const switcher = useWorkspaceData(loadCourses)
   const [selectedTab, setTab] = useState<Tab>('syllabus')
   const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const coordinator = profile?.role === 'PROGRAM_COORDINATOR'
   const tab = coordinator ? 'history' : selectedTab
   const currentSet = course.latestConfirmedSet
@@ -59,7 +63,7 @@ function CourseDetail({ course }: { course: Course }) {
   return <>
     {switcher.data && switcher.data.length > 1 && <div className="extractor-course-bar">
       <CoursePicker courses={switcher.data} selected={course} disabled={false}
-        onSelect={(id) => { if (id !== course.id) navigate(`/course-workspace/${id}`, { state: featureBackState('/course-workspace') }) }} />
+        onSelect={(id) => { if (id !== course.id) navigate(courseDetailPath(section, id), { state: featureBackState(section) }) }} />
     </div>}
     {switcher.error && <p role="alert">{switcher.error} <Button variant="secondary" onClick={switcher.retry}>Retry course list</Button></p>}
     <header className="workspace-course-hero panel">
@@ -73,11 +77,11 @@ function CourseDetail({ course }: { course: Course }) {
         </dl>
       </div>
       <div className="workspace-course-actions" aria-label="Course actions">
-        {coordinator && <button className="button secondary" type="button" onClick={() => setEditing(true)}><Edit3 />Edit course</button>}
         <Link className="button primary" to={reviewLink}><ScanText />Open extractor</Link>
+        {coordinator && <CourseCardMenu code={course.code} onEdit={() => setEditing(true)} onDelete={() => setDeleting(true)} />}
       </div>
     </header>
-    <nav className="workspace-tabs" aria-label="Course workspace sections" role="tablist">
+    <nav className="workspace-tabs" aria-label="Course details sections" role="tablist">
       {tabs.map((item) => <button key={item.id} id={'course-tab-' + item.id} role="tab" aria-controls="course-tab-content"
         aria-selected={tab === item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}>
         {item.label}{item.count !== undefined && <span>{item.count}</span>}
@@ -112,5 +116,7 @@ function CourseDetail({ course }: { course: Course }) {
       {tab === 'history' && <CourseHistory courseId={course.id} currentSyllabusId={course.syllabus?.id} coordinator={coordinator} />}
     </section>
     {editing && <Modal title="Edit Course Metadata" onClose={() => setEditing(false)}><CourseForm course={course} onCancel={() => setEditing(false)} onSave={save} /></Modal>}
+    {deleting && <DeleteCourseDialog course={course} onCancel={() => setDeleting(false)}
+      onDeleted={() => { invalidate(); navigate('/course-overview', { replace: true }) }} />}
   </>
 }

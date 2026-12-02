@@ -81,6 +81,7 @@ export interface WorkspaceService {
   saveTheme(theme: Theme): Promise<{ theme: Theme }>
   createCourse(input: CourseInput): Promise<CourseSummary>
   updateCourse(courseId: string, input: Partial<CourseMetadata>): Promise<CourseSummary>
+  deleteCourse(courseId: string): Promise<void>
   upload(courseId: string, file: File): Promise<Syllabus>
   syllabusFile(syllabusId: string, variant: 'preview' | 'original', signal?: AbortSignal): Promise<{ blob: Blob; filename?: string }>
   queueExtraction(syllabusId: string, idempotencyKey: string): Promise<Pick<ExtractionRun, 'id' | 'status'>>

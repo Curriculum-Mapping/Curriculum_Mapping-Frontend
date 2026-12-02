@@ -1,22 +1,26 @@
-import { BadgeCheck, CalendarDays, FileCheck2, Layers3, ListChecks, Plus } from 'lucide-react'
+import { BadgeCheck, Building2, CalendarDays, FileCheck2, Layers3, ListChecks, Plus } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { Button, EmptyState, Modal, PageHeader, Pagination } from '../../../components/ui'
 import { useApp } from '../../../context/AppContext'
 import { api } from '../../../services/api'
 import { useWorkspaceData } from '../../../services/useWorkspaceData'
-import type { AcademicPeriodInput, CourseInput } from '../../../types/domain'
+import type { AcademicPeriodInput, CourseInput, CourseSummary } from '../../../types/domain'
 import { courseQuery, emptyFilters, periodLabel } from '../../../utils/courses'
 import AcademicPeriodForm from '../components/AcademicPeriodForm'
 import CourseFilters from '../components/CourseFilters'
 import CourseForm from '../components/CourseForm'
 import CourseYearGroups from '../components/CourseYearGroups'
+import CourseCardMenu from '../components/CourseCardMenu'
+import DeleteCourseDialog from '../components/DeleteCourseDialog'
 
 export default function CoursesOverviewPage() {
   const pageSize = 9
   const { invalidate, periods, retryPeriods } = useApp()
   const [filters, setFilters] = useState(emptyFilters)
   const [modal, setModal] = useState<'course' | 'period'>()
+  const [courseAction, setCourseAction] = useState<{ type: 'edit' | 'delete'; course: CourseSummary }>()
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
   const load = useCallback(async (signal: AbortSignal) => {
@@ -47,6 +51,21 @@ export default function CoursesOverviewPage() {
     setStatus(`Academic period created. ${periodLabel({ period })}`)
   }
 
+  async function editCourse(course: CourseSummary, { code, title, credits, studyHours, description }: CourseInput) {
+    await api.updateCourse(course.id, { code, title, credits, studyHours, description })
+    setCourseAction(undefined)
+    setStatus(`${code} updated.`)
+    invalidate()
+  }
+
+  function courseDeleted(course: CourseSummary) {
+    const lastPage = Math.max(1, Math.ceil(((data?.courses.total ?? 1) - 1) / pageSize))
+    setPage((previous) => Math.min(previous, lastPage))
+    setCourseAction(undefined)
+    setStatus(`${course.code} deleted.`)
+    invalidate()
+  }
+
   return (
     <>
       <section className="page-stack course-overview-page">
@@ -55,6 +74,7 @@ export default function CoursesOverviewPage() {
           title="Curriculum Courses Overview"
           description="Track syllabus availability and Course Learning Outcome preparation across academic periods."
           action={<div className="workspace-section-actions">
+            <Link className="button secondary" to="/course-overview/new-major"><Building2 /> New major</Link>
             <Button variant="secondary" onClick={() => { setStatus(''); setModal('period') }}><CalendarDays />New academic period</Button>
             <Button disabled={!periods.length} onClick={() => { setStatus(''); setModal('course') }}><Plus />New Course</Button>
           </div>}
@@ -79,13 +99,23 @@ export default function CoursesOverviewPage() {
         <CourseFilters value={filters} onChange={(next) => { setFilters(next); setPage(1) }} resultCount={data?.courses.total} />
         {error ? <p role="alert">{error} <button type="button" onClick={retry}>Try again</button></p>
         : !data ? <p role="status">Loading courses…</p> : data.courses.total ? (
-          <><CourseYearGroups courses={data.courses.items} /><Pagination {...data.courses} onPageChange={setPage} /></>
+          <><CourseYearGroups courses={data.courses.items} section="/course-overview" actions={(course) =>
+            <CourseCardMenu code={course.code}
+              onEdit={() => { setStatus(''); setCourseAction({ type: 'edit', course }) }}
+              onDelete={() => { setStatus(''); setCourseAction({ type: 'delete', course }) }} />
+          } /><Pagination {...data.courses} onPageChange={setPage} /></>
         ) : Object.values(courseQuery(filters)).some(Boolean)
           ? <EmptyState icon={<Layers3 />} title="No courses match" description="Try clearing one or more filters." />
           : <EmptyState icon={<Layers3 />} title="No courses available" description="Create a course offering to get started." />}
       </section>
       {modal === 'course' && <Modal title="Create New Curriculum Course" onClose={() => setModal(undefined)}><CourseForm onCancel={() => setModal(undefined)} onSave={save} /></Modal>}
       {modal === 'period' && <Modal title="New academic period" onClose={() => setModal(undefined)}><AcademicPeriodForm onCancel={() => setModal(undefined)} onSave={savePeriod} /></Modal>}
+      {courseAction?.type === 'edit' && <Modal title={`Edit ${courseAction.course.code}`} onClose={() => setCourseAction(undefined)}>
+        <CourseForm course={courseAction.course} onCancel={() => setCourseAction(undefined)}
+          onSave={(input) => editCourse(courseAction.course, input)} />
+      </Modal>}
+      {courseAction?.type === 'delete' && <DeleteCourseDialog course={courseAction.course} onCancel={() => setCourseAction(undefined)}
+        onDeleted={() => courseDeleted(courseAction.course)} />}
     </>
   )
 }

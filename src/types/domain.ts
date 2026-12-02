@@ -125,7 +125,7 @@ export type CourseSummary = Pick<Course, 'id' | 'code' | 'title' | 'credits' | '
   preparationStatus?: Syllabus['preparationStatus'] | null
 }
 
-export type ActivityType = 'COURSE_CREATED' | 'COURSE_UPDATED' | 'SYLLABUS_UPLOADED' | 'EXTRACTION_COMPLETED' | 'RESCAN_COMPLETED' | 'DRAFT_SAVED' | 'CLOS_CONFIRMED' | 'CLOS_CONFIRMATION_CANCELLED' | 'CLOS_EXPORTED'
+export type ActivityType = 'COURSE_CREATED' | 'COURSE_UPDATED' | 'COURSE_DELETED' | 'SYLLABUS_UPLOADED' | 'EXTRACTION_COMPLETED' | 'RESCAN_COMPLETED' | 'DRAFT_SAVED' | 'CLOS_CONFIRMED' | 'CLOS_CONFIRMATION_CANCELLED' | 'CLOS_EXPORTED'
 
 export interface ActivityRecord {
   id: string
@@ -137,6 +137,7 @@ export interface ActivityRecord {
   courseId: string
   courseCode: string
   courseTitle: string
+  courseDeleted?: boolean
   period: AcademicPeriod
   details?: string
   occurredAt: string

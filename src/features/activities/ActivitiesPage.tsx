@@ -5,11 +5,13 @@ import { EmptyState, PageHeader, Pagination } from '../../components/ui'
 import { api } from '../../services/api'
 import { useWorkspaceData } from '../../services/useWorkspaceData'
 import type { ActivityType } from '../../types/domain'
+import { courseDetailPath } from '../../utils/courses'
 import './activities.css'
 
 const labels: Record<ActivityType, string> = {
   COURSE_CREATED: 'Course created',
   COURSE_UPDATED: 'Course updated',
+  COURSE_DELETED: 'Course deleted',
   SYLLABUS_UPLOADED: 'Syllabus upload',
   EXTRACTION_COMPLETED: 'Extraction completed',
   RESCAN_COMPLETED: 'Rescan completed',
@@ -71,7 +73,8 @@ export default function ActivitiesPage() {
                   <strong title={item.actorEmail}>{item.actor}</strong>
                   <em className={`activity-type type-${item.type.toLowerCase()}`}>{labels[item.type]}</em>
                 </div>
-                <Link to={`/course-workspace/${item.courseId}`}>{item.courseCode}: {item.courseTitle}</Link>
+                {item.courseDeleted ? <strong>{item.courseCode}: {item.courseTitle}</strong>
+                  : <Link to={courseDetailPath('/course-overview', item.courseId)}>{item.courseCode}: {item.courseTitle}</Link>}
                 <p>{item.period.academicYear} · Year {item.period.studyYear} · Term {item.period.term}{item.details && ` · ${item.details}`}</p>
               </div>
               <time dateTime={item.occurredAt}><CalendarDays />{dateFormatter.format(new Date(item.occurredAt))}<small>{timeFormatter.format(new Date(item.occurredAt))}</small></time>

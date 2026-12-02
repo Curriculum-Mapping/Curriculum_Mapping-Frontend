@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useApp } from '../../../context/AppContext'
-import type { Course, CourseInput } from '../../../types/domain'
+import type { CourseInput, CourseMetadata, CourseSummary } from '../../../types/domain'
 import PeriodFields from './PeriodFields'
 
 export default function CourseForm({ course, onCancel, onSave }: {
-  course?: Course
+  course?: Pick<CourseSummary, keyof CourseMetadata | 'period'>
   onCancel: () => void
   onSave: (input: CourseInput) => Promise<void>
 }) {

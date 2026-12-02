@@ -9,7 +9,6 @@ import type { CloItem, Course, ExtractionRun, Syllabus } from '../../types/domai
 import { featureBackState } from '../../utils/featureNavigation'
 import { ConfirmDialog, Notice, Processing } from './controls'
 import { extractorPath } from './navigation'
-import { mismatchedSyllabusTitle } from './syllabusTitle'
 import { ReviewPanel, SyllabusPanel } from './ReviewPanels'
 
 interface DialogAction { title: string; text: string; label: string; proceed: () => void }
@@ -222,7 +221,6 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   const detectedTitle = scanTitle ?? (savedSyllabus ? course.detectedSyllabusTitle : null)
   const savedSourceId = course.draft ? course.draft.sourceExtractionId : currentSet?.sourceExtractionId
   const sourceTitle = savedSyllabus && (!sourceExtractionId || sourceExtractionId === savedSourceId) ? course.reviewSourceSyllabusTitle : null
-  const mismatch = mismatchedSyllabusTitle(course.title, sourceTitle, detectedTitle)
   const titleForConfirmation = sourceTitle ?? detectedTitle
   const suggestedDescription = suggestion?.suggestedCourseDescription
   const differentDescription = suggestedDescription && suggestedDescription.trim() !== course.description?.trim()
@@ -277,15 +275,8 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
         setPollError(''); setPollAttempt((value) => value + 1)
       }}>Retry status check</button></Notice>}
       {jobError && <Notice kind="error">{jobError}</Notice>}
-      {mismatch && <Notice kind="error"><strong>Syllabus title does not match the selected course</strong>
-        <dl className="extractor-title-comparison">
-          <div><dt>Selected course</dt><dd>{course.code} · {course.title}</dd></div>
-          <div><dt>Detected syllabus title</dt><dd>{mismatch}</dd></div>
-        </dl>
-        <p>Replace the syllabus with the correct file before confirming its outcomes.</p>
-      </Notice>}
       {warnings.length > 0 && <Notice><ul>{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></Notice>}
-      {!superseded && !mismatch && differentDescription && <details className="extractor-workspace-bar extractor-suggestions">
+      {!superseded && differentDescription && <details className="extractor-workspace-bar extractor-suggestions">
         <summary>Course details suggested by the syllabus</summary>
         <p><strong>Description</strong> {suggestedDescription}</p>
         {profile?.role === 'PROGRAM_COORDINATOR' && <button type="button" className="extractor-button" disabled={busy} onClick={() => {
@@ -301,7 +292,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
       <div className={'extractor-panels extractor-panels--' + (syllabus ? 'document' : 'upload')}>
         <SyllabusPanel key={syllabus?.id ?? 'upload'} syllabus={syllabus} busy={busy} page={page} onPage={setPage}
           onBrowse={() => input.current?.click()} onDrop={chooseFiles} />
-        {syllabus && <ReviewPanel items={items} busy={busy} conflict={Boolean(conflict)} confirmationBlocked={Boolean(mismatch)} dirty={dirty} hasDraft={(course.draft?.syllabusVersion === syllabus.version || success === 'Draft saved.')}
+        {syllabus && <ReviewPanel items={items} busy={busy} conflict={Boolean(conflict)} dirty={dirty} hasDraft={(course.draft?.syllabusVersion === syllabus.version || success === 'Draft saved.')}
           onAdd={addOutcome} onEdit={(id, statement) => setItems((previous) => previous.map((item) => item.id === id ? { ...item, statement } : item))}
           onRemove={(index) => setItems((previous) => previous.filter((_, position) => position !== index))} onMove={moveOutcome}
           onPage={syllabus.preparationStatus === 'READY' ? (sourcePage) => {
@@ -316,7 +307,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
           onConfirm={() => setDialog({
             title: 'Confirm the reviewed outcomes?',
             text: titleForConfirmation
-              ? `Confirm these outcomes for ${course.code} · ${course.title}. Detected syllabus title: ${titleForConfirmation}.`
+              ? `Verify that “${titleForConfirmation}” belongs to ${course.code} · ${course.title} before confirming.`
               : `Verify that the syllabus belongs to ${course.code} · ${course.title} before confirming. A syllabus title was not detected.`,
             label: 'Confirm outcomes',
             proceed: () => void run('Confirming outcomes…', () => save(true)),

@@ -8,6 +8,8 @@ import CourseDetailPage from './features/courses/pages/CourseDetailPage'
 import CoursesOverviewPage from './features/courses/pages/CoursesOverviewPage'
 import WorkspaceDirectoryPage from './features/courses/pages/WorkspaceDirectoryPage'
 import Extractor from './features/extractor/ExtractorPage'
+import MajorSetupPage from './features/majors/MajorSetupPage'
+import MapperPage from './features/mapper/MapperPage'
 import WorkspaceLayout from './layout/WorkspaceLayout'
 
 function AppRoutes() {
@@ -34,11 +36,17 @@ function AppRoutes() {
         <Route path="/account" element={<AccountPage />} />
         {needsSetup ? <Route path="/setup/courses" element={<LecturerSetupPage />} /> : <>
           <Route path="/extractor" element={<Extractor />} />
-          {coordinator && <Route path="/course-overview" element={<CoursesOverviewPage />} />}
-          <Route path="/course-workspace" element={<WorkspaceDirectoryPage />} />
-          <Route path="/course-workspace/:courseId" element={<CourseDetailPage />} />
-          {coordinator ? <Route path="/activities" element={<ActivitiesPage />} />
-            : <Route path="/manage-courses" element={<LecturerSetupPage manage />} />}
+          <Route path="/mapper" element={<MapperPage />} />
+          {coordinator ? <>
+            <Route path="/course-overview" element={<CoursesOverviewPage />} />
+            <Route path="/course-overview/new-major" element={<MajorSetupPage />} />
+            <Route path="/course-overview/:courseId" element={<CourseDetailPage section="/course-overview" />} />
+            <Route path="/activities" element={<ActivitiesPage />} />
+          </> : <>
+            <Route path="/course-workspace" element={<WorkspaceDirectoryPage />} />
+            <Route path="/course-workspace/:courseId" element={<CourseDetailPage section="/course-workspace" />} />
+            <Route path="/manage-courses" element={<LecturerSetupPage manage />} />
+          </>}
         </>}
         <Route path="*" element={<Navigate to={home} replace />} />
       </Route>
