@@ -6,13 +6,14 @@ import type { CloItem, Syllabus } from '../../types/domain'
 import { downloadFile } from '../../utils/downloads'
 import PdfPreview from './PdfPreview'
 
-export function SyllabusPanel({ syllabus, busy, page, onPage, onBrowse, onDrop }: {
+export function SyllabusPanel({ syllabus, busy, page, onPage, onBrowse, onDrop, onManual }: {
   syllabus?: Syllabus
   busy: boolean
   page: number
   onPage: (page: number) => void
   onBrowse: () => void
   onDrop: (files: FileList) => void
+  onManual?: () => void
 }) {
   const [dragging, setDragging] = useState(false)
   const [downloading, setDownloading] = useState(false)
@@ -42,7 +43,7 @@ export function SyllabusPanel({ syllabus, busy, page, onPage, onBrowse, onDrop }
       <div className="extractor-panel-header">
         <span className="extractor-panel-icon"><FileText size={18} aria-hidden="true" /></span>
         <div className="extractor-panel-heading">
-          <h3 id="syllabus-heading">Syllabus preview</h3>
+          <h3 id="syllabus-heading">{syllabus ? 'Syllabus preview' : 'Add learning outcomes'}</h3>
           {syllabus && <p>Compare outcomes with the source document</p>}
         </div>
         {syllabus && <button type="button" className="extractor-icon-button" aria-label="Download original syllabus"
@@ -75,9 +76,12 @@ export function SyllabusPanel({ syllabus, busy, page, onPage, onBrowse, onDrop }
             <span className="extractor-empty-icon"><CloudUpload size={26} aria-hidden="true" /></span>
             <strong>Drop a syllabus here</strong>
             <p>Choose one PDF or DOCX file.</p>
-            <button className="extractor-button extractor-button--primary" type="button" disabled={busy} onClick={onBrowse}>
-              <CloudUpload size={16} aria-hidden="true" /> Browse files
-            </button>
+            <div className="extractor-document-actions">
+              <button className="extractor-button extractor-button--primary" type="button" disabled={busy} onClick={onBrowse}>
+                <CloudUpload size={16} aria-hidden="true" /> Browse files
+              </button>
+              {onManual && <button className="extractor-button" type="button" disabled={busy} onClick={onManual}>Enter CLOs manually</button>}
+            </div>
           </div>
         </div>
       )}
@@ -89,12 +93,14 @@ interface EditableClo extends CloItem {
   id: number
 }
 
-export function ReviewPanel({ items, busy, conflict, dirty, hasDraft, onAdd, onEdit, onMove, onRemove, onPage, onDiscard, onSave, onConfirm }: {
+export function ReviewPanel({ items, busy, conflict, dirty, hasDraft, manual, canSaveDraft, onAdd, onEdit, onMove, onRemove, onPage, onDiscard, onSave, onConfirm }: {
   items: EditableClo[]
   busy: boolean
   conflict: boolean
   dirty: boolean
   hasDraft: boolean
+  manual: boolean
+  canSaveDraft: boolean
   onAdd: () => void
   onEdit: (id: number, statement: string) => void
   onMove: (index: number, direction: -1 | 1) => void
@@ -135,15 +141,15 @@ export function ReviewPanel({ items, busy, conflict, dirty, hasDraft, onAdd, onE
               maxLength={4000} readOnly={busy} onChange={(event) => onEdit(item.id, event.target.value)} />
           </li>
         ))}</ol> : <div className="extractor-panel-empty extractor-review-empty">
-          <span className="extractor-empty-icon"><ListChecks size={25} aria-hidden="true" /></span>
+          <span className="extractor-empty-icon"><ListChecks size={25}aria-hidden="true" /></span>
           <strong>No outcomes to review</strong>
-          <p>Run extraction or add a statement from the syllabus.</p>
+          <p>{manual ? 'Add a learning outcome to start your review.' : 'Run extraction or add a statement from the syllabus.'}</p>
         </div>}
       </div>
       <div className="extractor-review-footer">
         {dirty && <button type="button" className="extractor-button extractor-button--quiet" disabled={busy} onClick={onDiscard}>Discard changes</button>}
         <div className="extractor-save-actions">
-          <button type="button" className="extractor-button" disabled={busy || conflict || (hasDraft && !dirty)} onClick={onSave}><Save size={15} aria-hidden="true" /> Save draft</button>
+          <button type="button" className="extractor-button" disabled={busy || conflict || !canSaveDraft || (hasDraft && !dirty)} onClick={onSave}><Save size={15} aria-hidden="true" /> Save draft</button>
           <button type="button" className="extractor-button extractor-button--confirm" disabled={busy || conflict || !items.length || items.some(({ statement }) => !statement.trim())}
             onClick={onConfirm}><Check size={16} aria-hidden="true" /> Confirm outcomes</button>
         </div>

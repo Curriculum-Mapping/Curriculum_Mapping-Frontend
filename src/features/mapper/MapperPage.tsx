@@ -1,6 +1,6 @@
 import { BookOpen, Check, ChevronDown, ClipboardList, Save, Sparkles, Workflow } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { useApp } from '../../context/AppContext'
 import { listAllCourses } from '../../services/api'
 import { useWorkspaceData } from '../../services/useWorkspaceData'
@@ -8,69 +8,100 @@ import { WorkspaceError } from '../../services/workspaceService'
 import { periodLabel } from '../../utils/courses'
 import { ConfirmDialog, CoursePicker, Notice } from '../extractor/controls'
 import { extractorPath } from '../extractor/navigation'
+import { programApi } from '../majors/api'
 import { errorMessage, mapperApi } from './api'
-import type { MappingLink, MappingState, Plo } from './api'
+import type { MappingLink, MappingState } from './api'
 import MapperDirectory from './MapperDirectory'
 import { MappingComparison, PloCoverage } from './MappingComparison'
 import { PloCatalog } from './PloCatalog'
+import { MajorPicker } from './MajorPicker'
 import '../extractor/extractor.css'
 import './mapper.css'
 
-const loadCourses = (signal: AbortSignal) => listAllCourses({}, signal)
-
 export default function MapperPage() {
   const { profile } = useApp()
+  const openPloCatalog = useLocation().state?.openPloCatalog === true
   const [search, setSearch] = useSearchParams()
-  const [catalogChanges, setCatalogChanges] = useState<Plo[]>([])
   const [courseRevision, setCourseRevision] = useState(0)
   const [guard, setGuard] = useState({ busy: false, dirty: false })
-  const [nextCourse, setNextCourse] = useState<string | null>(null)
+  const [pendingNavigation, setPendingNavigation] = useState<{ search: URLSearchParams; target: 'course' | 'major' }>()
   const coordinator = profile?.role === 'PROGRAM_COORDINATOR'
+  const specializations = useWorkspaceData(programApi.specializations)
+  const majors = specializations.data ?? []
+  const requestedMajor = majors.find(({ id }) => id === search.get('specializationId'))
+  const directoryMajorId = coordinator ? requestedMajor?.id : undefined
+  const needsMajor = majors.length > 0
+  const directoryReady = !coordinator || Boolean(specializations.data && (!needsMajor || directoryMajorId))
+  const loadCourses = useCallback((signal: AbortSignal) =>
+    directoryReady ? listAllCourses({ specializationId: directoryMajorId }, signal) : Promise.resolve([]), [directoryReady, directoryMajorId])
   const courses = useWorkspaceData(loadCourses)
-  const loadCatalog = useCallback((signal: AbortSignal) => coordinator ? mapperApi.catalog(signal) : Promise.resolve([]), [coordinator])
-  const catalog = useWorkspaceData(loadCatalog, false)
   const courseId = search.get('courseId')
   const offerings = courses.data ?? []
   const requested = offerings.find(({ id }) => id === courseId)
   const selected = requested ?? (coordinator || (!courseId && offerings.length === 1) ? offerings[0] : undefined)
-  const plos = catalog.data && [...new Map([...catalog.data, ...catalogChanges].map((plo) => [plo.id, plo])).values()]
-  function recordPlo(plo: Plo) {
-    setCatalogChanges((previous) => [...previous.filter(({ id }) => id !== plo.id), plo])
-  }
-  const catalogAction = coordinator && profile && (catalog.error ? <button type="button" className="extractor-button" onClick={catalog.retry}>Retry PLO catalog</button>
-    : plos ? <PloCatalog plos={plos} majorName={profile.program.name} onSaved={(plo) => {
-      recordPlo(plo)
-      setCourseRevision((value) => value + 1)
-    }} />
-      : <p className="mapper-muted" role="status">Loading PLO catalog…</p>)
+  const eligibleMajors = coordinator ? majors : majors.filter(({ id }) => selected?.specializationIds?.includes(id))
+  const selectedMajor = coordinator ? requestedMajor : eligibleMajors.find(({ id }) => id === requestedMajor?.id)
+    ?? eligibleMajors.find(({ id }) => id === selected?.preferredSpecializationId)
+    ?? (eligibleMajors.length === 1 ? eligibleMajors[0] : undefined)
+  const specializationId = selectedMajor?.id
+  const scopeReady = Boolean(specializations.data && (!needsMajor || specializationId))
 
-  function openCourse(id: string) {
-    setSearch({ courseId: id })
+  function changeSelection(next: URLSearchParams, target: 'course' | 'major') {
+    if (guard.busy) return
+    if (guard.dirty) setPendingNavigation({ search: next, target })
+    else setSearch(next)
+  }
+
+  function chooseSpecialization(id: string) {
+    if (id === specializationId) return
+    const next = new URLSearchParams(search)
+    next.set('specializationId', id)
+    if (selected) {
+      if (selected.specializationIds?.includes(id)) next.set('courseId', selected.id)
+      else next.delete('courseId')
+    }
+    changeSelection(next, 'major')
   }
 
   function chooseCourse(id: string) {
-    if (guard.busy || id === selected?.id) return
-    if (guard.dirty) setNextCourse(id)
-    else openCourse(id)
+    if (id === selected?.id) return
+    const next = new URLSearchParams(search)
+    next.set('courseId', id)
+    if (!coordinator) {
+      const course = offerings.find((offering) => offering.id === id)
+      if (course?.preferredSpecializationId) next.set('specializationId', course.preferredSpecializationId)
+      else if (specializationId && course?.specializationIds?.includes(specializationId)) next.set('specializationId', specializationId)
+      else next.delete('specializationId')
+    }
+    changeSelection(next, 'course')
   }
 
   const coursePicker = <CoursePicker courses={offerings} selected={selected} disabled={guard.busy} onSelect={chooseCourse} />
-  const selectedCourse = selected && <SelectedCourse key={selected.id} courseId={selected.id} coordinator={coordinator}
-    courseRevision={courseRevision} onGuardChange={setGuard} />
+  const majorPicker = <MajorPicker majors={eligibleMajors} selectedId={specializationId}
+    disabled={guard.busy} onChange={chooseSpecialization} />
+  const selectedCourse = scopeReady && selected && <SelectedCourse key={`${specializationId ?? ''}:${selected.id}`} courseId={selected.id}
+    specializationId={specializationId} coordinator={coordinator} courseRevision={courseRevision} onGuardChange={setGuard} />
 
   return <section className="extractor mapper" aria-labelledby="mapper-title">
     <header className={coordinator ? 'mapper-coordinator-header' : 'extractor-header'}>
       <div className="extractor-header-copy">
         <div className="extractor-header-icon"><Workflow size={26} aria-hidden="true" /></div>
         <div><h1 id="mapper-title">CLO–PLO Mapper</h1>
-          <p>{coordinator ? 'Manage your major’s PLOs and review course coverage.' : 'Compare confirmed CLOs with your major’s PLOs.'}</p></div>
+          <p>{coordinator ? profile.program.name : 'Compare confirmed CLOs with your program’s PLOs.'}</p></div>
       </div>
-      {catalogAction}
+      {coordinator && <div className="mapper-scope-actions">
+        {majorPicker}
+        {specializations.data && <PloCatalog programName={profile.program.name} majors={majors} selectedMajor={selectedMajor}
+          initiallyOpen={openPloCatalog} onSelectMajor={chooseSpecialization}
+          onSaved={() => setCourseRevision((value) => value + 1)} />}
+      </div>}
     </header>
-    {catalog.error && coordinator && <Notice kind="error">{catalog.error}</Notice>}
-    {courseId && courses.data && !requested && <Notice kind="error">This course offering is unavailable.</Notice>}
-    {coordinator ? <div className={`mapper-directory${selected ? ' mapper-directory--active' : ''}`}>
-      <MapperDirectory courses={courses.data} error={courses.error} retry={courses.retry} selectedId={selected?.id}
+    {specializations.error ? <Notice kind="error">{specializations.error}{' '}
+      <button type="button" className="extractor-text-button" onClick={specializations.retry}>Retry majors</button></Notice>
+      : !specializations.data && <p role="status">Loading majors…</p>}
+    {directoryReady && courseId && courses.data && !requested && <Notice kind="error">This course offering is unavailable.</Notice>}
+    {directoryReady && (coordinator ? <div className={`mapper-directory${selected ? ' mapper-directory--active' : ''}`}>
+      <MapperDirectory key={specializationId} courses={courses.data} error={courses.error} retry={courses.retry} selectedId={selected?.id}
         disabled={guard.busy} onSelect={chooseCourse} />
       {selected && <div className="mapper-pc-course">
         <header className="extractor-panel mapper-toolbar mapper-pc-selected">
@@ -84,37 +115,57 @@ export default function MapperPage() {
       {courses.error ? <Notice kind="error">{courses.error}{' '}
         <button type="button" className="extractor-text-button" onClick={courses.retry}>Retry courses</button></Notice>
         : !courses.data ? <p role="status">Loading course offerings…</p>
-          : <div className="extractor-course-bar mapper-course-bar">{offerings.length ? coursePicker : <p>No course offerings are available.</p>}</div>}
+          : <div className="extractor-course-bar mapper-course-bar">
+            {offerings.length ? coursePicker : <p>No course offerings are available.</p>}
+            {majorPicker}
+          </div>}
+      {selected && needsMajor && eligibleMajors.length === 0 &&
+        <Notice>This course needs a major assignment from your program coordinator before it can be mapped.</Notice>}
       {!selected && offerings.length > 0 && <div className="extractor-panel mapper-empty">
         <span className="extractor-empty-icon"><BookOpen size={22} aria-hidden="true" /></span>
         <h2>Choose a course offering</h2>
         <p>Select a course to review and map its confirmed CLOs.</p>
       </div>}
       {selectedCourse}
-    </>}
-    {nextCourse !== null && <ConfirmDialog action={{ title: 'Switch course offerings?',
-      text: 'Your unsaved changes will be discarded.', label: 'Switch course' }}
-      onCancel={() => setNextCourse(null)} onConfirm={() => { openCourse(nextCourse); setNextCourse(null) }} />}
+    </>)}
+    {pendingNavigation && <ConfirmDialog action={{ title: `Switch ${pendingNavigation.target}?`,
+      text: 'Your unsaved changes will be discarded.', label: `Switch ${pendingNavigation.target}` }}
+      onCancel={() => setPendingNavigation(undefined)} onConfirm={() => {
+        setSearch(pendingNavigation.search)
+        setPendingNavigation(undefined)
+      }} />}
   </section>
 }
 
 type MappingGuard = { busy: boolean; dirty: boolean }
 
-function SelectedCourse({ courseId, coordinator, courseRevision, onGuardChange }: {
-  courseId: string; coordinator: boolean; courseRevision: number
+function SelectedCourse({ courseId, specializationId, coordinator, courseRevision, onGuardChange }: {
+  courseId: string; specializationId?: string; coordinator: boolean; courseRevision: number
   onGuardChange: (guard: MappingGuard) => void
 }) {
-  const load = useCallback((signal: AbortSignal) => mapperApi.course(courseId, signal), [courseId])
+  const [lecturerId, setLecturerId] = useState<string>()
+  const load = useCallback((signal: AbortSignal) => mapperApi.course(courseId, signal, specializationId, lecturerId), [courseId, specializationId, lecturerId])
   const { data, error, retry } = useWorkspaceData(load, true, courseRevision)
   if (error) return <Notice kind="error">{error}{' '}
-    <button type="button" className="extractor-text-button" onClick={retry}>Reload course</button></Notice>
+    <button type="button" className="extractor-text-button" onClick={lecturerId ? () => setLecturerId(undefined) : retry}>Reload course</button></Notice>
   if (!data) return <p role="status">Loading course mapping…</p>
-  return <CourseMapping key={data.inputVersion + ':' + data.revision} courseId={courseId} initial={data} coordinator={coordinator}
-    reload={retry} onGuardChange={onGuardChange} />
+  return <>
+    {coordinator && data.lecturers && data.lecturers.length > 0 && <label className="mapper-scope-field">
+      Lecturer
+      <span className="mapper-scope-select">
+        <select value={data.lecturer?.id ?? ''} onChange={(event) => setLecturerId(event.target.value)}>
+          {data.lecturers.map(({ id, displayName }) => <option key={id} value={id}>{displayName}</option>)}
+        </select>
+        <ChevronDown size={16} aria-hidden="true" />
+      </span>
+    </label>}
+    <CourseMapping key={`${data.lecturer?.id ?? ''}:${data.inputVersion}:${data.revision}`} courseId={courseId}
+      initial={data} coordinator={coordinator} specializationId={specializationId} reload={retry} onGuardChange={onGuardChange} />
+  </>
 }
 
-function CourseMapping({ courseId, initial, coordinator, reload, onGuardChange }: {
-  courseId: string; initial: MappingState; coordinator: boolean
+function CourseMapping({ courseId, specializationId, initial, coordinator, reload, onGuardChange }: {
+  courseId: string; specializationId?: string; initial: MappingState; coordinator: boolean
   reload: () => void; onGuardChange: (guard: MappingGuard) => void
 }) {
   const [state, setState] = useState(initial)
@@ -155,7 +206,7 @@ function CourseMapping({ courseId, initial, coordinator, reload, onGuardChange }
 
   function generate() {
     void run('Comparing outcomes with Gemini…', async () => {
-      const result = await mapperApi.suggest(courseId, state.inputVersion)
+      const result = await mapperApi.suggest(courseId, state.inputVersion, specializationId)
       setSuggestions(result.links)
       if (!result.links.length) setFeedback('Gemini found no clear matches.')
     })
@@ -163,7 +214,7 @@ function CourseMapping({ courseId, initial, coordinator, reload, onGuardChange }
 
   function save() {
     void run('Saving mapping…', async () => {
-      const saved = await mapperApi.save(courseId, state, links)
+      const saved = await mapperApi.save(courseId, state, links, specializationId)
       setState(saved)
       setLinks(saved.links)
       setSuggestions(undefined)
@@ -174,7 +225,7 @@ function CourseMapping({ courseId, initial, coordinator, reload, onGuardChange }
   const newSuggestions = suggestions?.filter(({ cloId, ploId }) => !linkedPairs.has(`${cloId}:${ploId}`)) ?? []
 
   const notices = <>
-    {status === 'NEEDS_REVIEW' && <Notice>The CLO set or major PLO scope has changed. Review the mapping against the current outcomes.</Notice>}
+    {status === 'NEEDS_REVIEW' && <Notice>The confirmed CLOs or the PLO catalog changed. Review the mapping against the current outcomes.</Notice>}
     {failure && <Notice kind="error">{failure.message}{' '}
       {failure.conflict && <button type="button" className="extractor-text-button" onClick={reload}>Reload course</button>}</Notice>}
     {feedback && <Notice kind="success">{feedback}</Notice>}
@@ -197,7 +248,7 @@ function CourseMapping({ courseId, initial, coordinator, reload, onGuardChange }
       {confirmed && ready ? <MappingComparison confirmed={confirmed} plos={majorPlos}
         links={state.links} editable={false} busy={false} onChange={setLinks} />
         : <div className="mapper-empty">
-          <p>{confirmed?.items.length ? 'Add PLOs to the major catalog before reviewing links.'
+          <p>{confirmed?.items.length ? 'Add PLOs to the selected catalog before reviewing links.'
             : 'The course needs confirmed CLOs before it can be mapped.'}</p>
           {!confirmed?.items.length && <Link className="extractor-button" to={extractorPath(courseId)}>Open Extractor</Link>}
         </div>}
@@ -231,9 +282,9 @@ function CourseMapping({ courseId, initial, coordinator, reload, onGuardChange }
           links={links} suggestions={suggestions} editable busy={busy} onChange={setLinks} />
           : <div className="mapper-empty">
             <span className="extractor-empty-icon"><ClipboardList size={22} aria-hidden="true" /></span>
-            <h3>{!confirmed?.items.length ? 'Confirm the course CLOs first' : 'No PLOs in this major'}</h3>
+            <h3>{!confirmed?.items.length ? 'Confirm the course CLOs first' : 'No PLOs available'}</h3>
             <p>{!confirmed?.items.length ? 'Review and confirm the learning outcomes in Extractor to start mapping.'
-              : 'The Program Coordinator manages the major’s PLO catalog.'}</p>
+              : 'Your program coordinator can add PLOs to this catalog.'}</p>
             {!confirmed?.items.length && <Link className="extractor-button" to={extractorPath(courseId)}>Open Extractor</Link>}
           </div>}
         {ready && <div className="mapper-save-bar">

@@ -4,7 +4,7 @@ import { Button, EmptyState } from '../../../components/ui'
 import { api } from '../../../services/api'
 import { useWorkspaceData } from '../../../services/useWorkspaceData'
 import type { HistoryVersion } from '../../../services/workspaceService'
-import type { Syllabus } from '../../../types/domain'
+import type { Syllabus, TeachingLecturer } from '../../../types/domain'
 import { downloadFile } from '../../../utils/downloads'
 import ConfirmedExports from '../../extractor/ConfirmedExports'
 import CourseStatusBadge from './CourseStatusBadge'
@@ -20,39 +20,81 @@ function HistoryTime({ value }: { value: string }) {
   return <time dateTime={value}>{historyDate.format(new Date(value))} ICT</time>
 }
 
-export default function CourseHistory({ courseId, currentSyllabusId, coordinator }: {
-  courseId: string; currentSyllabusId?: string; coordinator: boolean
+function lecturerHistories(versions: HistoryVersion[], teaching: TeachingLecturer[]) {
+  const histories = new Map<string, { name: string; preferredMajor?: string; versions: Map<string, HistoryVersion> }>()
+  for (const { id, displayName, preferredSpecialization } of teaching) {
+    histories.set(id, { name: displayName, preferredMajor: preferredSpecialization?.name, versions: new Map() })
+  }
+
+  function addVersion(id: string, name: string, version: HistoryVersion, ownsUpload: boolean) {
+    const history = histories.get(id) ?? { name, versions: new Map<string, HistoryVersion>() }
+    const existing = history.versions.get(version.syllabus.id)
+    if (existing) return existing
+    const entry: HistoryVersion = { ...version, confirmedSets: [], isCurrent: ownsUpload && version.isCurrent }
+    history.versions.set(version.syllabus.id, entry)
+    histories.set(id, history)
+    return entry
+  }
+
+  for (const version of versions) {
+    const uploader = version.syllabus.uploadedBy ?? 'Lecturer'
+    const uploaderId = version.uploadedById ?? uploader
+    if (version.uploadedByRole !== 'PROGRAM_COORDINATOR') addVersion(uploaderId, uploader, version, true)
+    for (const set of version.confirmedSets) {
+      const name = set.confirmedByName ?? 'Lecturer'
+      const id = set.confirmedById ?? name
+      addVersion(id, name, version, uploaderId === id).confirmedSets.push(set)
+    }
+  }
+  return [...histories].sort(([, a], [, b]) => a.name.localeCompare(b.name))
+}
+
+export default function CourseHistory({ courseId, currentSyllabusId, coordinator, teaching = [] }: {
+  courseId: string; currentSyllabusId?: string; coordinator: boolean; teaching?: TeachingLecturer[]
 }) {
   const load = useCallback((signal: AbortSignal) => api.courseHistory(courseId, signal), [courseId])
   const { data, error, retry } = useWorkspaceData(load)
   if (error) return <p role="alert">{error} <Button variant="secondary" onClick={retry}>Try again</Button></p>
   if (!data) return <p role="status">Loading version history…</p>
-  if (!data.length) return <EmptyState compact icon={<History />} title={coordinator ? 'No lecturer confirmations yet' : 'No personal history yet'}
-    description={coordinator ? 'Confirmed CLO versions appear here after a lecturer confirms a review for this course.'
+  if (!data.length && !(coordinator && teaching.length)) return <EmptyState compact icon={<History />} title={coordinator ? 'No lecturer history yet' : 'No personal history yet'}
+    description={coordinator ? 'Syllabus uploads and CLO reviews appear here for each lecturer.'
       : 'Your uploads, extractions, saved drafts, and confirmed versions for this course appear here.'} />
 
+  const groups = coordinator ? lecturerHistories(data, teaching) : []
   return <>
     <header className="workspace-history-heading">
-      <h2>{coordinator ? 'Lecturer confirmation history' : 'My version history'}</h2>
-      <span>{data.length} {data.length === 1 ? 'syllabus version' : 'syllabus versions'}</span>
+      <h2>{coordinator ? 'Lecturer history' : 'My version history'}</h2>
+      {coordinator ? <span>{groups.length} {groups.length === 1 ? 'lecturer' : 'lecturers'}</span>
+        : <span>{data.length} {data.length === 1 ? 'version' : 'versions'}</span>}
     </header>
-    <ul className="workspace-version-history">
+    {coordinator ? <div className="workspace-lecturer-histories">
+      {groups.map(([id, { name, preferredMajor, versions }]) => <section key={id} aria-label={name} className="workspace-lecturer-history">
+        <header className="workspace-history-group-heading"><div><h3>{name}</h3>
+          {preferredMajor && <p className="workspace-history-meta">Preferred major · {preferredMajor}</p>}</div>
+          <span className="workspace-history-meta">{versions.size} {versions.size === 1 ? 'version' : 'versions'}</span>
+        </header>
+        {versions.size ? <ul className="workspace-version-history">{[...versions.values()].map((version) => <li key={version.syllabus.id}>
+          <SyllabusVersionCard version={version} current={version.isCurrent === true} coordinator />
+        </li>)}</ul> : <p className="workspace-history-meta">No syllabus or CLO review yet.</p>}
+      </section>)}
+    </div> : <ul className="workspace-version-history">
       {data.map((version) => <li key={version.syllabus.id}>
-        <SyllabusVersionCard version={version} current={version.syllabus.id === currentSyllabusId} coordinator={coordinator} />
+        <SyllabusVersionCard version={version} current={version.isCurrent ?? version.syllabus.id === currentSyllabusId} coordinator={false} />
       </li>)}
-    </ul>
+    </ul>}
   </>
 }
 
 function SyllabusVersionCard({ version, current, coordinator }: { version: HistoryVersion; current: boolean; coordinator: boolean }) {
   const { syllabus, draft, confirmedSets, extractionRuns } = version
+  const manual = syllabus.type === 'MANUAL'
   return <details className="workspace-history-card">
     <summary className="workspace-history-card-header">
       <span className="workspace-history-file-icon"><FileText aria-hidden="true" /></span>
       <span className="workspace-history-file">
-        <span className="workspace-history-version">Syllabus version {syllabus.version}{current && <span className="version-chip">Current</span>}</span>
+        <span className="workspace-history-version">{manual ? 'Review' : 'Syllabus'} version {syllabus.version}{current && <span className="version-chip">Current</span>}</span>
         <strong className="workspace-history-file-name">{syllabus.fileName}</strong>
-        <span className="workspace-history-meta">Uploaded {syllabus.uploadedBy && <>by <strong>{syllabus.uploadedBy}</strong> · </>}
+        <span className="workspace-history-meta">{manual ? 'Entered' : 'Uploaded'} {syllabus.uploadedBy && <>by <strong>{syllabus.uploadedBy}</strong> · </>}
           <HistoryTime value={syllabus.uploadedAt} />
         </span>
       </span>
@@ -71,11 +113,11 @@ function SyllabusVersionCard({ version, current, coordinator }: { version: Histo
       </section>}
       {extractionRuns.length > 0 && <ExtractionHistory runs={extractionRuns} />}
       {confirmedSets.length === 0 && !draft && extractionRuns.length === 0 &&
-        <p className="workspace-history-meta">No review or extraction activity for this version.</p>}
-      <div className="workspace-history-group">
+        <p className="workspace-history-meta">{manual ? 'No confirmed CLOs yet.' : 'No review or extraction activity for this version.'}</p>}
+      {!manual && <div className="workspace-history-group">
         <SyllabusDownloads syllabus={syllabus} />
         {coordinator && syllabus.preparationStatus === 'READY' && <SyllabusVersionPreview syllabusId={syllabus.id} />}
-      </div>
+      </div>}
     </div>
   </details>
 }

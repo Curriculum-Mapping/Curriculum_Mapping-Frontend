@@ -131,7 +131,8 @@ function filterCourses(store: Store, query: CourseQuery) {
     && (!query.studyYear || period.studyYear === query.studyYear)
     && (!query.term || period.term === query.term)
     && (!query.status || status === query.status),
-  ).sort((a, b) => a.title.localeCompare(b.title) || a.code.localeCompare(b.code) || a.id.localeCompare(b.id))
+  ).sort((a, b) => (query.sort === 'studyYear' ? a.period.studyYear - b.period.studyYear : 0)
+    || a.title.localeCompare(b.title) || a.code.localeCompare(b.code) || a.id.localeCompare(b.id))
 }
 
 function pageOf<T>(items: T[], page: number, pageSize: number) {

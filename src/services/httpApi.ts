@@ -10,17 +10,19 @@ type PeriodDto = Omit<AcademicPeriod, 'academicYear' | 'academicYearId'> & {
 }
 type CourseDto = Omit<CourseSummary, 'period'> & { academicPeriod: PeriodDto }
 type SyllabusDto = {
-  id: string; originalFilename: string; versionNumber: number; createdAt: string; mimeType: string
-  preparationStatus: Syllabus['preparationStatus']; uploadedByName?: string
+  id: string; originalFilename: string | null; versionNumber: number; createdAt: string; mimeType: string | null
+  preparationStatus: Syllabus['preparationStatus'] | null; uploadedByName?: string; sourceType?: 'UPLOAD' | 'MANUAL'
 }
 type DraftDto = { items: CloItem[]; revision: number; updatedAt: string; updatedByName?: string; sourceExtractionId: string | null }
 type DetailDto = CourseDto & {
+  teachingLecturers?: Course['teachingLecturers']
   currentSyllabus: SyllabusDto | null; draft: DraftDto | null; reviewRevision: number
   latestConfirmedCloSet: ConfirmedSet | null; latestExtraction: ExtractionRun | null
   detectedSyllabusTitle?: string | null
   reviewSourceSyllabusTitle?: string | null
 }
 type HistoryDto = { currentSyllabusId: string | null; syllabusVersions: Array<SyllabusDto & {
+  isCurrent?: boolean; uploadedById?: string; uploadedByRole?: Profile['role']
   draft: DraftDto | null; reviewRevision: number; confirmedCloSets: HistoryVersion['confirmedSets']
   extractionRuns: HistoryVersion['extractionRuns']
 }> }
@@ -40,9 +42,9 @@ function summary({ academicPeriod, ...course }: CourseDto): CourseSummary {
 
 function syllabus(dto: SyllabusDto): Syllabus {
   return {
-    id: dto.id, fileName: dto.originalFilename, version: dto.versionNumber, uploadedAt: dto.createdAt,
-    uploadedBy: dto.uploadedByName, preparationStatus: dto.preparationStatus,
-    type: dto.mimeType === 'application/pdf' ? 'PDF' : 'DOCX',
+    id: dto.id, fileName: dto.originalFilename ?? 'Manual CLO entry', version: dto.versionNumber, uploadedAt: dto.createdAt,
+    uploadedBy: dto.uploadedByName, preparationStatus: dto.preparationStatus ?? undefined,
+    type: dto.sourceType === 'MANUAL' ? 'MANUAL' : dto.mimeType === 'application/pdf' ? 'PDF' : 'DOCX',
   }
 }
 
@@ -57,6 +59,7 @@ function detail(dto: DetailDto): Course {
   const current = dto.currentSyllabus ? syllabus(dto.currentSyllabus) : undefined
   const latestConfirmedSet = dto.latestConfirmedCloSet ?? undefined
   return { ...summary(dto), syllabus: current, draft: current ? draft(dto.draft, current.version) : undefined,
+    teachingLecturers: dto.teachingLecturers,
     reviewRevision: dto.reviewRevision, latestConfirmedSet, latestExtraction: dto.latestExtraction ?? undefined,
     detectedSyllabusTitle: dto.detectedSyllabusTitle,
     reviewSourceSyllabusTitle: dto.reviewSourceSyllabusTitle,
@@ -103,13 +106,14 @@ export const httpApi: WorkspaceService = {
     return period(await request<PeriodDto>('/academic-periods', json('POST', input)))
   },
   async courseOptions(academicPeriodId, signal) {
-    const options = await request<Array<Pick<CourseDto, 'id' | 'code' | 'title' | 'academicPeriod'>>>(
+    const options = await request<Array<Pick<CourseDto, 'id' | 'code' | 'title' | 'academicPeriod' | 'specializationIds'>>>(
       `/course-options?${query({ academicPeriodId })}`, { signal })
-    return options.map(({ id, code, title, academicPeriod }) => ({ id, code, title, period: period(academicPeriod) }))
+    return options.map(({ academicPeriod, ...course }) => ({ ...course, period: period(academicPeriod) }))
   },
   selections: (signal) => request<CourseSelection>('/lecturers/me/courses', { signal }),
-  saveSelections: (courseIds) => request<CourseSelection>('/lecturers/me/courses', json('PUT', { courseIds })),
-  addSelections: (courseIds) => request<CourseSelection>('/lecturers/me/courses', json('POST', { courseIds })),
+  saveSelections: (courseIds, preferredSpecializations) => request<CourseSelection>('/lecturers/me/courses', json('PUT', { courseIds, preferredSpecializations })),
+  addSelections: (courseIds, preferredSpecializations) => request<CourseSelection>('/lecturers/me/courses', json('POST', { courseIds, preferredSpecializations })),
+  lecturers: (signal) => request('/lecturers', { signal }),
   removeSelection: (courseId) => request<void>(`/lecturers/me/courses/${id(courseId)}`, { method: 'DELETE' }),
   async listCourses(filters, signal) {
     const page = await request<Page<CourseDto>>(`/courses?${query(filters)}`, { signal })
@@ -123,6 +127,8 @@ export const httpApi: WorkspaceService = {
     const history = await request<HistoryDto>(`/courses/${id(courseId)}/history`, { signal })
     return history.syllabusVersions.map((version) => ({
       syllabus: syllabus(version), reviewRevision: version.reviewRevision,
+      isCurrent: version.isCurrent ?? version.id === history.currentSyllabusId,
+      uploadedById: version.uploadedById, uploadedByRole: version.uploadedByRole,
       draft: draft(version.draft, version.versionNumber), confirmedSets: version.confirmedCloSets,
       extractionRuns: version.extractionRuns,
     }))
@@ -157,6 +163,11 @@ export const httpApi: WorkspaceService = {
   extraction: (runId, signal) => request(`/extractions/${id(runId)}`, { signal }),
   saveReview: (syllabusId, input, confirm) => request(
     `/syllabi/${id(syllabusId)}/${confirm ? 'confirm' : 'draft'}`, json(confirm ? 'POST' : 'PUT', input)),
+  async startManualReview(courseId, input, confirm) {
+    const saved = await request<{ revision: number; syllabus: SyllabusDto }>(
+      `/courses/${id(courseId)}/manual-review/${confirm ? 'confirm' : 'draft'}`, json(confirm ? 'POST' : 'PUT', input))
+    return { revision: saved.revision, syllabus: syllabus(saved.syllabus) }
+  },
   cancelConfirmation: (setId, expectedRevision) => request(
     `/clo-sets/${id(setId)}/cancel-confirmation`, json('POST', { expectedRevision })),
   async exportConfirmed(setId, format) {

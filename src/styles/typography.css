@@ -16,14 +16,6 @@ textarea {
   font-size: var(--text-body);
 }
 
-:focus-visible {
-  outline-color: var(--brand-focus-ring);
-}
-
-.brand-mark {
-  background: linear-gradient(135deg, var(--brand-primary), var(--brand-primary-strong));
-}
-
 .brand strong {
   font-size: var(--text-body);
 }
@@ -36,15 +28,6 @@ textarea {
 
 .nav-item {
   font-size: var(--text-body);
-}
-
-.nav-item.active,
-.button.primary {
-  background: var(--brand-primary);
-}
-
-.button.primary:hover {
-  background: var(--brand-primary-hover);
 }
 
 .scope-card strong,
@@ -78,7 +61,7 @@ textarea {
 .text-button,
 .back-link,
 .course-card footer a {
-  color: var(--brand-primary);
+  color: var(--brand-primary-ink);
 }
 
 .button {
@@ -133,7 +116,7 @@ textarea {
 }
 
 .code-badge {
-  color: var(--brand-primary-strong);
+  color: var(--brand-primary-ink);
   background: var(--brand-primary-soft);
 }
 

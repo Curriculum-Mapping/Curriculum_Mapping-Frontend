@@ -55,7 +55,8 @@ export default function Extractor() {
           <div className="extractor-header-icon"><ScanText size={26} aria-hidden="true" /></div>
           <div>
             <h1 id="extractor-title">Syllabus extractor</h1>
-            <p>Upload a syllabus, extract outcomes, and review them against the source document.</p>
+            <p>{profile?.role === 'LECTURER' ? 'Extract CLOs from a syllabus or enter them manually.'
+              : 'Upload a syllabus, extract outcomes, and review them against the source document.'}</p>
           </div>
         </div>
       </header>
@@ -74,7 +75,7 @@ export default function Extractor() {
                 <div className="extractor-panel-empty">
                   <span className="extractor-empty-icon"><BookOpen size={25} aria-hidden="true" /></span>
                   <h2>{offerings.length ? 'Choose a course to get started' : 'No course offerings available'}</h2>
-              <p>{offerings.length ? 'Select a course to upload a syllabus or continue a review.'
+              <p>{offerings.length ? 'Select a course to start or continue a review.'
                 : profile?.role === 'LECTURER' ? 'Add course offerings from Manage my courses.' : 'Create a course offering to use the extractor.'}</p>
               {offerings.length === 0 && (profile?.role === 'PROGRAM_COORDINATOR'
                 ? <Link className="extractor-button" to="/course-overview">Course overview</Link>
@@ -127,7 +128,7 @@ function ConfirmedCloView({ course }: { course: Course }) {
         {set ? (
           <>
             <div className="extractor-confirmed-actions">
-              <p>Version {set.versionNumber} · {set.items.length} outcomes</p>
+              <p>{course.syllabus?.type === 'MANUAL' && 'Manual entry · '}Version {set.versionNumber} · {set.items.length} outcomes</p>
               <ConfirmedExports setId={set.id} className="extractor-button" />
               <Link className="extractor-button" to={`/mapper?courseId=${encodeURIComponent(course.id)}`}>Open Mapper</Link>
               <CancelConfirmation key={set.id} course={course} />

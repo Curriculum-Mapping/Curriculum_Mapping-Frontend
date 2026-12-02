@@ -39,7 +39,8 @@ function AppRoutes() {
           <Route path="/mapper" element={<MapperPage />} />
           {coordinator ? <>
             <Route path="/course-overview" element={<CoursesOverviewPage />} />
-            <Route path="/course-overview/new-major" element={<MajorSetupPage />} />
+            <Route path="/course-overview/new-major" element={<MajorSetupPage key="major" />} />
+            <Route path="/course-overview/new-program" element={<MajorSetupPage key="program" degreeProgram />} />
             <Route path="/course-overview/:courseId" element={<CourseDetailPage section="/course-overview" />} />
             <Route path="/activities" element={<ActivitiesPage />} />
           </> : <>

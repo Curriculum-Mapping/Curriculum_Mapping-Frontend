@@ -18,6 +18,7 @@ export default function CourseCard({ course, section, actions }: CourseCardProps
   const { pathname } = useLocation()
   const workspace = section === '/course-workspace'
   const syllabusMessage = course.status === 'NO_SYLLABUS' ? 'No syllabus uploaded'
+    : course.hasUploadedSyllabus === false ? 'Manual CLO entry'
     : course.preparationStatus === 'PENDING' ? 'Preparing syllabus preview'
     : course.preparationStatus === 'FAILED' ? 'Syllabus preparation failed' : 'Syllabus available'
   return (

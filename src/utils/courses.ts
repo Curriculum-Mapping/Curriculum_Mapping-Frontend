@@ -7,7 +7,7 @@ export const periodLabel = ({ period }: Pick<Course, 'period'>) => `${period.aca
 export type CourseSection = '/course-overview' | '/course-workspace'
 export const courseDetailPath = (section: CourseSection, courseId: string) => `${section}/${encodeURIComponent(courseId)}`
 
-export interface Filters { query: string; academicYearId: string; studyYear: string; term: string; status: CourseStatus | '' }
+export interface Filters { query: string; academicYearId: string; studyYear: string; term: string; status: CourseStatus | ''; lecturerId?: string }
 export const emptyFilters: Filters = { query: '', academicYearId: '', studyYear: '', term: '', status: '' }
 
 export function courseQuery(filters: Filters): CourseQuery {
@@ -17,6 +17,7 @@ export function courseQuery(filters: Filters): CourseQuery {
     studyYear: Number(filters.studyYear) || undefined,
     term: Number(filters.term) || undefined,
     status: filters.status || undefined,
+    lecturerId: filters.lecturerId || undefined,
   }
 }
 

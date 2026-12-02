@@ -1,12 +1,12 @@
 .extractor {
   --subtle: #f8fafc;
   --soft: var(--brand-primary-subtle);
-  --accent: var(--brand-primary-hover);
+  --accent: var(--brand-primary-ink);
   --accent-line: var(--brand-primary-border);
   --accent-solid: var(--brand-primary);
   --focus-fill: var(--brand-primary-soft);
   --frame: #e8edf5;
-  --header-glow: #eef5ff;
+  --header-glow: var(--brand-primary-subtle);
   --preview-inset: 18px;
   --danger-ink: #9f1239;
   --danger-bg: #fff1f2;
@@ -23,12 +23,12 @@
 .app-shell[data-theme='dark'] .extractor {
   --subtle: #101c30;
   --soft: var(--brand-primary-subtle);
-  --accent: #93c5fd;
+  --accent: var(--brand-primary-ink);
   --accent-line: var(--brand-primary-border);
   --accent-solid: var(--brand-primary);
-  --focus-fill: #1b3b66;
+  --focus-fill: var(--brand-primary-soft);
   --frame: #091323;
-  --header-glow: #132646;
+  --header-glow: var(--brand-primary-subtle);
   --danger-ink: #fda4af;
   --danger-bg: #311829;
   --danger-line: #72304a;
@@ -169,10 +169,10 @@
   gap: 7px;
   min-height: 36px;
   padding: 7px 11px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--brand-primary-border);
   border-radius: 9px;
   background: var(--panel);
-  color: var(--ink);
+  color: var(--brand-primary-ink);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.25;
@@ -182,7 +182,7 @@
 .extractor-button svg { flex: none; }
 .extractor .extractor-button:hover:not(:disabled) { border-color: var(--accent-line); background: var(--subtle); }
 .extractor .extractor-button--primary { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; }
-.extractor .extractor-button--primary:hover:not(:disabled) { background: #1d4ed8; border-color: #1d4ed8; }
+.extractor .extractor-button--primary:hover:not(:disabled) { background: var(--brand-primary-hover); border-color: var(--brand-primary-hover); }
 .extractor .extractor-button--confirm { background: #047857; border-color: #047857; color: #fff; }
 .extractor .extractor-button--confirm:hover:not(:disabled) { background: #065f46; border-color: #065f46; }
 .extractor .extractor-button--soft { background: var(--soft); color: var(--accent); border-color: var(--accent-line); }
