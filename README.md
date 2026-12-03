@@ -18,15 +18,15 @@ First-time setup requires at least one complete course selection. Returning lect
 
 Open an offering to upload a PDF or DOCX, preview the prepared PDF, run or retry extraction, and save or confirm a revision-checked review. Coordinators can reopen active confirmations in their program, and lecturers can reopen their own. Coordinators see lecturer-confirmed versions in History. Lecturers see their own uploads, extraction runs, saved drafts, and confirmations. Visible versions support previews, downloads, or exports as applicable.
 
-Appearance follows the account across sessions. Activities uses Cambodia-local dates. Mapper is visible and disabled. CLO–PLO mapping and validation are frozen for this phase.
+Appearance follows the account across sessions. Activities uses Cambodia-local dates. Lecturers can link confirmed CLOs to the selected PLO catalog in Mapper. Coordinators review those mappings and can publish an academic-year snapshot and export its coverage matrix from **Published maps**.
 
 ## Local development
 
 In Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm`. For example, start Vite with `npm.cmd run dev`.
 
 1. Install the project dependencies with `npm ci` in each repository. Use a Node.js version that meets the installed Vite and Prisma requirements.
-2. Configure and run Express against the intended development database. Apply the checked-in migrations and provision development accounts and academic periods. See the [backend setup](../Backend/README.md#running-the-backend-locally).
-3. In `Frontend/`, optionally copy `.env.example` to `.env` and set `API_PROXY_TARGET` to the local Express origin if it differs from `http://127.0.0.1:5000`. The backend example uses port 5001.
+2. Configure and run Express against the intended development database. Apply the migrations and provision development accounts and academic periods. See the [backend setup](../Curriculum_Mapping-Backend/README.md#running-the-backend-locally).
+3. If you use the backend example configuration, copy the frontend's `.env.example` to `.env` to proxy to port 5001. Set `API_PROXY_TARGET` to your Express origin if you chose a different port. Vite uses port 5000 as the API target when no override is set.
 4. Run `npm run dev` in `Frontend/` and open the URL Vite prints. Sign in with a provisioned account. The Vite development proxy forwards same-origin `/api` calls, including the HttpOnly session cookie.
 5. Run `npm run lint` and `npm run build` for frontend checks. A deployed frontend and API require a common web origin with `/api` forwarding and HTML fallback for client routes.
 

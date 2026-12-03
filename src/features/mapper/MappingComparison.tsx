@@ -49,14 +49,12 @@ export function MappingComparison({ confirmed, plos, links, suggestions, editabl
   plos: Plo[]
   links: MappingLink[]
   suggestions?: MappingLink[]
-  editable: boolean
   busy: boolean
-  onChange: (links: MappingLink[]) => void
-}) {
+} & ({ editable: true; onChange: (links: MappingLink[]) => void } | { editable: false; onChange?: never })) {
   const ploById = new Map(plos.map((plo) => [plo.id, plo]))
 
   function addLink(link: MappingLink) {
-    onChange([...links.filter(({ cloId, ploId }) => cloId !== link.cloId || ploId !== link.ploId), link])
+    onChange?.([...links.filter(({ cloId, ploId }) => cloId !== link.cloId || ploId !== link.ploId), link])
   }
 
   return <div className="mapper-comparison" aria-label="Compare course and program learning outcomes">

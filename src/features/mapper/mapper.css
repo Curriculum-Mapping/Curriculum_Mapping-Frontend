@@ -151,7 +151,7 @@
 .mapper-unlinked { color: var(--muted); font-size: var(--text-sm); padding: 4px 0; }
 .mapper .mapper-icon-button { padding: 5px; min-width: 32px; min-height: 32px; justify-content: center; flex: none; }
 .mapper-add, .mapper form label { display: grid; gap: 5px; min-width: 0; }
-.mapper select, .mapper-catalog input, .mapper-catalog textarea {
+.mapper select, .mapper-catalog input, .mapper-catalog textarea, .publication-filters input {
   width: 100%;
   min-width: 0;
   min-height: 38px;
@@ -263,6 +263,21 @@
   padding: 16px 18px;
 }
 .mapper-catalog-body form { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--subtle); }
+
+.publication-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.publication-filters .mapper-scope-field { flex: 1 1 14rem; max-width: 24rem; }
+.publication-catalog, .publication-empty-message { padding: 0 18px 16px; }
+.publication-catalog summary { cursor: pointer; }
+.publication-catalog dl { display: grid; gap: 8px; margin-top: 8px; }
+.publication-catalog dt { font-weight: 700; }
+.publication-catalog dd { overflow-wrap: anywhere; }
+.publication-table { overflow-x: auto; }
+.publication-table table { width: 100%; border-collapse: collapse; }
+.publication-table caption { padding: 0 18px 12px; text-align: start; color: var(--muted); }
+.publication-table th, .publication-table td { padding: 10px 18px; border-top: 1px solid var(--line); text-align: start; }
+.publication-table thead { background: var(--subtle); }
+.publication-table tbody th { min-width: 13rem; }
+.publication-evidence { border-top: 1px solid var(--line); }
 
 @container mapper-layout (max-width: 820px) {
   .mapper-workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "review" "rail"; }
