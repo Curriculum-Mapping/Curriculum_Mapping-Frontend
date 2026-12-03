@@ -1,4 +1,4 @@
-import { BookOpen, Check, ChevronDown, ClipboardList, Save, Sparkles, Workflow } from 'lucide-react'
+import { Archive, BookOpen, Check, ChevronDown, ClipboardList, Save, Sparkles, Workflow } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { useApp } from '../../context/AppContext'
@@ -91,6 +91,10 @@ export default function MapperPage() {
       </div>
       {coordinator && <div className="mapper-scope-actions">
         {majorPicker}
+        <Link className="extractor-button" to={{ pathname: '/mapper/publications',
+          search: specializationId ? new URLSearchParams({ specializationId }).toString() : '' }}>
+          <Archive size={16} aria-hidden="true" /> Published maps
+        </Link>
         {specializations.data && <PloCatalog programName={profile.program.name} majors={majors} selectedMajor={selectedMajor}
           initiallyOpen={openPloCatalog} onSelectMajor={chooseSpecialization}
           onSaved={() => setCourseRevision((value) => value + 1)} />}
@@ -246,7 +250,7 @@ function CourseMapping({ courseId, specializationId, initial, coordinator, reloa
         <ChevronDown size={18} aria-hidden="true" />
       </summary>
       {confirmed && ready ? <MappingComparison confirmed={confirmed} plos={majorPlos}
-        links={state.links} editable={false} busy={false} onChange={setLinks} />
+        links={state.links} editable={false} busy={false} />
         : <div className="mapper-empty">
           <p>{confirmed?.items.length ? 'Add PLOs to the selected catalog before reviewing links.'
             : 'The course needs confirmed CLOs before it can be mapped.'}</p>

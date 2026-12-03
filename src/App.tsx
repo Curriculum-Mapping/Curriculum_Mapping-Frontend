@@ -10,6 +10,7 @@ import WorkspaceDirectoryPage from './features/courses/pages/WorkspaceDirectoryP
 import Extractor from './features/extractor/ExtractorPage'
 import MajorSetupPage from './features/majors/MajorSetupPage'
 import MapperPage from './features/mapper/MapperPage'
+import PublicationsPage from './features/mapper/PublicationsPage'
 import WorkspaceLayout from './layout/WorkspaceLayout'
 
 function AppRoutes() {
@@ -38,6 +39,7 @@ function AppRoutes() {
           <Route path="/extractor" element={<Extractor />} />
           <Route path="/mapper" element={<MapperPage />} />
           {coordinator ? <>
+            <Route path="/mapper/publications" element={<PublicationsPage />} />
             <Route path="/course-overview" element={<CoursesOverviewPage />} />
             <Route path="/course-overview/new-major" element={<MajorSetupPage key="major" />} />
             <Route path="/course-overview/new-program" element={<MajorSetupPage key="program" degreeProgram />} />
