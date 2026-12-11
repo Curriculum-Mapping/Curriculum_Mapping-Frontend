@@ -10,6 +10,7 @@ import type { CloItem, Course, ExtractionRun, Syllabus } from '../../types/domai
 import { featureBackState } from '../../utils/featureNavigation'
 import { ConfirmDialog, Notice, Processing } from './controls'
 import { extractorPath } from './navigation'
+import { preparationFailure } from './preparation'
 import { ReviewPanel, SyllabusPanel } from './ReviewPanels'
 
 interface DialogAction { title: string; text: string; label: string; proceed: () => void }
@@ -44,6 +45,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   const input = useRef<HTMLInputElement>(null)
   const submitting = useRef(false)
   const queueKey = useRef<{ syllabusId: string; key: string } | null>(null)
+  const preparationAbort = useRef<AbortController | null>(null)
   const applyScan = useRef(!course.draft)
   const [syllabus, setSyllabus] = useState(course.syllabus)
   const [manualEntry, setManualEntry] = useState(false)
@@ -62,6 +64,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   const [pollAttempt, setPollAttempt] = useState(0)
   const [action, setAction] = useState('')
   const [retryFile, setRetryFile] = useState<File>()
+  const [pendingDocument, setPendingDocument] = useState<{ document: Syllabus; failed: boolean }>()
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState<ReviewConflict>()
   const [comparison, setComparison] = useState<Course>()
@@ -80,6 +83,8 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   useLayoutEffect(() => {
     onGuardChange(course.id, dirty, busy)
   }, [course.id, dirty, busy, onGuardChange])
+
+  useEffect(() => () => preparationAbort.current?.abort(), [])
 
   useEffect(() => {
     if (!dirty) return
@@ -179,28 +184,70 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
       try {
         document = await api.upload(course.id, file)
       } catch (failure) {
-        if (failure instanceof WorkspaceError && (failure.status === 429 || failure.status === 503)) setRetryFile(file)
+        if (failure instanceof WorkspaceError && (failure.status === 429 || failure.status === 503)
+          && failure.code !== 'DOCUMENT_GLOBAL_STORAGE_LIMIT') setRetryFile(file)
         throw failure
       }
-      setSyllabus(document)
-      setManualEntry(false)
-      setPage(1)
-      setExpectedRevision(0)
-      setConflict(undefined)
-      setComparison(undefined)
-      setJob(undefined)
-      setJobError('')
-      setWarnings([])
-      setSuggestion(undefined)
-      setScanTitle(undefined)
-      setBaseline({ items: [], sourceExtractionId: null })
-      setSource(null)
-      setItems([])
-      if (!allowance.exhausted) {
-        setAction('Queueing extraction…')
-        await startScan(document)
-      }
+      if (document.preparationStatus === 'PENDING') await waitForPreparation(document)
+      else await activateUpload(document)
     })
+  }
+
+  async function activateUpload(document: Syllabus) {
+    setPendingDocument(undefined)
+    setSyllabus(document)
+    setManualEntry(false)
+    setPage(1)
+    setExpectedRevision(0)
+    setConflict(undefined)
+    setComparison(undefined)
+    setJob(undefined)
+    setJobError('')
+    setWarnings([])
+    setSuggestion(undefined)
+    setScanTitle(undefined)
+    setBaseline({ items: [], sourceExtractionId: null })
+    setSource(null)
+    setItems([])
+    if (!allowance.exhausted) {
+      setAction('Queueing extraction…')
+      await startScan(document)
+    }
+  }
+
+  async function waitForPreparation(document: Syllabus, retry = false) {
+    const controller = new AbortController()
+    preparationAbort.current = controller
+    const deadline = AbortSignal.timeout(90_000)
+    const signal = AbortSignal.any([controller.signal, deadline])
+    setPendingDocument({ document, failed: retry })
+    setAction('Preparing PDF preview…')
+    try {
+      let preparation = await (retry ? api.retrySyllabusPreparation(document.id, signal) : api.syllabusPreparation(document.id, signal))
+      setPendingDocument({ document, failed: false })
+      while (preparation.status === 'PENDING') {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000))
+        signal.throwIfAborted()
+        preparation = await api.syllabusPreparation(document.id, signal)
+      }
+      if (preparation.status !== 'READY') {
+        setPendingDocument({ document, failed: true })
+        throw new Error(preparationFailure(preparation.failure))
+      }
+      if (!preparation.isCurrent) {
+        setPendingDocument(undefined)
+        throw new WorkspaceError('SYLLABUS_SUPERSEDED', 'A newer syllabus is current. Open the current review.')
+      }
+      await activateUpload({ ...document, preparationStatus: 'READY' })
+    } catch (failure) {
+      if (controller.signal.aborted) return
+      if (deadline.aborted) {
+        throw new Error('The DOCX is still preparing. Check its status again or open it later in course history.', { cause: failure })
+      }
+      throw failure
+    } finally {
+      preparationAbort.current = null
+    }
   }
 
   function rescan(document: Syllabus) {
@@ -302,6 +349,10 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
           Compare saved review
         </button>}
       </Notice>}
+      {pendingDocument && !busy && !superseded && <button className="extractor-button" type="button"
+        onClick={() => void run('Checking document preparation…', () => waitForPreparation(pendingDocument.document, pendingDocument.failed))}>
+        {pendingDocument.failed ? 'Retry DOCX preparation' : 'Check DOCX preparation'}
+      </button>}
       {comparison && conflict === 'REVIEW_CONFLICT' && <section className="extractor-workspace-bar extractor-suggestions" aria-label="Latest saved review">
         <h3>Latest saved review</h3>
         <p>{comparison.syllabus?.id === syllabus?.id ? `Revision ${comparison.reviewRevision ?? 0}` : 'A newer syllabus is current.'}</p>

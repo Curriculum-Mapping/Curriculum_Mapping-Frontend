@@ -68,6 +68,12 @@ export interface CourseSelection {
   hasCompletedOnboarding: boolean
 }
 
+export interface SyllabusPreparation {
+  status: NonNullable<Syllabus["preparationStatus"]> | null
+  failure: string | null
+  isCurrent: boolean
+}
+
 export interface WorkspaceService {
   session(signal?: AbortSignal): Promise<Profile | null>
   signIn(email: string, password: string): Promise<Profile>
@@ -91,6 +97,8 @@ export interface WorkspaceService {
   updateCourse(courseId: string, input: Partial<CourseMetadata>): Promise<CourseSummary>
   deleteCourse(courseId: string): Promise<void>
   upload(courseId: string, file: File): Promise<Syllabus>
+  syllabusPreparation(syllabusId: string, signal?: AbortSignal): Promise<SyllabusPreparation>
+  retrySyllabusPreparation(syllabusId: string, signal?: AbortSignal): Promise<SyllabusPreparation>
   syllabusFile(syllabusId: string, variant: 'preview' | 'original', signal?: AbortSignal): Promise<{ blob: Blob; filename?: string }>
   queueExtraction(syllabusId: string, idempotencyKey: string): Promise<Pick<ExtractionRun, 'id' | 'status'>>
   extraction(extractionId: string, signal?: AbortSignal): Promise<ExtractionRun>

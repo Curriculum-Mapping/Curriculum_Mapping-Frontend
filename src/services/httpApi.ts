@@ -157,6 +157,8 @@ export const httpApi: WorkspaceService = {
     return syllabus(await request<SyllabusDto>(`/courses/${id(courseId)}/syllabi`, { method: 'POST', body }))
   },
   syllabusFile: (syllabusId, variant, signal) => request(`/syllabi/${id(syllabusId)}/file?${query({ variant })}`, { signal }, file),
+  syllabusPreparation: (syllabusId, signal) => request(`/syllabi/${id(syllabusId)}/preparation`, { signal }),
+  retrySyllabusPreparation: (syllabusId, signal) => request(`/syllabi/${id(syllabusId)}/preparation`, { method: 'POST', signal }),
   queueExtraction: (syllabusId, key) => request(`/syllabi/${id(syllabusId)}/extractions`, {
     method: 'POST', headers: { 'Idempotency-Key': key },
   }),

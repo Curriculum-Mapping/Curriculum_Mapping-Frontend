@@ -14,7 +14,7 @@ The CADT Curriculum Mapping System gives lecturers and program coordinators a sh
 | Courses Overview and Activities | Unavailable | Filtered readiness, distinct term numbers, and a searchable audit feed |
 | Account & Preference | Own institutional profile and theme | Own institutional profile and theme |
 
-First-time setup requires at least one complete course selection. Returning lecturers can clear their selections and remain onboarded. Coordinators have no lecturer-assignment controls. Course filters use academic year, study year, term, readiness, and course code or title.
+First-time setup requires at least one complete course selection. If no eligible offerings exist, contact your Program Coordinator. Returning lecturers can clear their selections and remain onboarded. Lecturer associations are self-service. Course filters use academic year, study year, term, readiness, and course code or title.
 
 Open an offering to upload a PDF or DOCX, preview the prepared PDF, run or retry extraction, and save or confirm a revision-checked review. Coordinators can reopen active confirmations in their program, and lecturers can reopen their own. Coordinators see lecturer-confirmed versions in History. Lecturers see their own uploads, extraction runs, saved drafts, and confirmations. Visible versions support previews, downloads, or exports as applicable.
 
@@ -30,7 +30,7 @@ In Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm`. Fo
 4. Run `npm run dev` in `Frontend/` and open the URL Vite prints. Sign in with a provisioned account. The Vite development proxy forwards same-origin `/api` calls, including the HttpOnly session cookie.
 5. Run `npm run lint` and `npm run build` for frontend checks. A deployed frontend and API require a common web origin with `/api` forwarding and HTML fallback for client routes.
 
-Gemini credentials, MySQL credentials, and private storage configuration belong to the backend. DOCX previews require LibreOffice on the backend host. Live provider verification on representative documents, full-system testing, and deployment are separate work. See the [Phase 3B report](../Documentation/Phase3B_Report.md).
+Gemini credentials, MySQL credentials, and private storage configuration belong to the backend. DOCX previews use a dedicated Docker converter. A pending DOCX replacement keeps the existing review visible until its preview is ready. Retry a failed preparation from the review without starting a new upload. Storage limits are separate from the daily extraction allowance, and AI mapping input limits leave manual mapping available. See [Resource protection](../Documentation/Security/RESOURCE_PROTECTION.md) and [DOCX sandbox](../Documentation/Security/DOCX_SANDBOX.md).
 
 ## Production document headers
 
