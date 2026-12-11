@@ -98,7 +98,7 @@ export const httpApi: WorkspaceService = {
     }
   },
   signIn: (email, password) => request('/auth/sign-in', json('POST', { email, password })),
-  signOut: () => request<void>('/auth/sign-out', { method: 'POST' }),
+  signOut: () => request<void>('/auth/sign-out', { method: 'POST', keepalive: true, signal: AbortSignal.timeout(5000) }),
   async academicPeriods(signal) {
     return (await request<PeriodDto[]>('/academic-periods', { signal })).map(period)
   },

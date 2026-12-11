@@ -31,3 +31,11 @@ In Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm`. Fo
 5. Run `npm run lint` and `npm run build` for frontend checks. A deployed frontend and API require a common web origin with `/api` forwarding and HTML fallback for client routes.
 
 Gemini credentials, MySQL credentials, and private storage configuration belong to the backend. DOCX previews require LibreOffice on the backend host. Live provider verification on representative documents, full-system testing, and deployment are separate work. See the [Phase 3B report](../Documentation/Phase3B_Report.md).
+
+## Production document headers
+
+Serve only `dist/`, route `/api` to Express on the same HTTPS origin, and retain the HTML fallback for SPA routes. The [HTTPS header include](deploy/https-security-headers.conf) contains the CSP and HSTS policy for an Nginx HTTPS ingress. Include it at the HTTPS server scope and preserve those headers on nested locations. If an existing host uses another configuration format, apply the same policies at the layer that serves the HTML. Keep internal documentation and the archived `design/mockup/` outside the served directory.
+
+Vite production preview uses the same CSP. Ordinary HTTP development and preview omit HSTS. Google Fonts stylesheet and font delivery remain narrowly allowed for the existing typography. App scripts, PDF workers and API connections use the same origin. CSP disallows inline JavaScript and eval.
+
+Frontend environment files are optional. Create a missing local file with `test ! -e .env && install -m 600 .env.example .env`. Keep server credentials in the Backend environment or deployment secret store. Vite exposes variables prefixed with `VITE_` to the browser.

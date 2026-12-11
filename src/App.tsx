@@ -14,10 +14,10 @@ import PublicationsPage from './features/mapper/PublicationsPage'
 import WorkspaceLayout from './layout/WorkspaceLayout'
 
 function AppRoutes() {
-  const { profile, loading, sessionError, retrySession } = useApp()
+  const { profile, loading, sessionError, retrySession, signOut } = useApp()
 
   if (profile === undefined && sessionError) {
-    return <main className="loading-screen"><p role="alert">{sessionError}</p><button className="button secondary" onClick={retrySession}>Try again</button></main>
+    return <main className="loading-screen"><p role="alert">{sessionError}</p><button className="button secondary" onClick={retrySession}>Try again</button><button className="button secondary" onClick={signOut}>Sign out</button></main>
   }
   if (loading || profile === undefined) {
     return <main className="loading-screen"><span className="brand-mark">C</span><p>Preparing your academic workspace…</p></main>

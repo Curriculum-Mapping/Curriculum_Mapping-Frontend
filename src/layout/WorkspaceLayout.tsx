@@ -30,8 +30,6 @@ export default function WorkspaceLayout({ home }: { home: string }) {
   const [compact, setCompact] = useState(() => window.matchMedia(drawerViewport).matches)
   const menuToggle = useRef<HTMLButtonElement>(null)
   const drag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
   const drawerOpen = compact && open
   const railCollapsed = !compact && collapsed
   const canResize = !compact && !railCollapsed
@@ -109,14 +107,6 @@ export default function WorkspaceLayout({ home }: { home: string }) {
   })
   const current = visible.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))?.label ?? 'Workspace'
   const initials = profile.displayName.split(/\s+/).map((word) => word[0]).slice(0,2).join('')
-  async function leave() {
-    if (pending) return
-    setPending(true)
-    setError('')
-    try { await signOut() }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not sign out.') }
-    finally { setPending(false) }
-  }
   return <div className="app-shell" data-theme={profile.theme} data-sidebar-collapsed={railCollapsed || undefined}
     data-sidebar-resizing={canResize && resizing || undefined}
     style={canResize ? { '--sidebar-width': `${sidebarWidth}px` } as CSSProperties : undefined}>
@@ -141,7 +131,7 @@ export default function WorkspaceLayout({ home }: { home: string }) {
             aria-label={label} title={railCollapsed ? label : undefined} onClick={drawerOpen ? closeSidebar : undefined}>
             <Icon aria-hidden="true" /><span>{label}</span></NavLink>)}</nav>
       </div>
-      <footer className="sidebar-footer"><span className="avatar">{initials}</span><div><strong>{profile.displayName}</strong><small>{profile.role === 'LECTURER' ? 'Lecturer' : 'Program Coordinator'}</small></div><button onClick={leave} disabled={pending} aria-label="Sign out" title={railCollapsed ? 'Sign out' : undefined}><LogOut aria-hidden="true" /></button></footer>
+      <footer className="sidebar-footer"><span className="avatar">{initials}</span><div><strong>{profile.displayName}</strong><small>{profile.role === 'LECTURER' ? 'Lecturer' : 'Program Coordinator'}</small></div><button onClick={signOut} aria-label="Sign out" title={railCollapsed ? 'Sign out' : undefined}><LogOut aria-hidden="true" /></button></footer>
       {canResize && <div className="sidebar-resize-handle" role="separator" tabIndex={0} aria-label="Sidebar width"
         aria-controls="workspace-sidebar" aria-orientation="vertical" aria-valuemin={minSidebarWidth} aria-valuemax={maxSidebarWidth}
         aria-valuenow={sidebarWidth} aria-valuetext={`${sidebarWidth} pixels`}
@@ -156,7 +146,6 @@ export default function WorkspaceLayout({ home }: { home: string }) {
         <div className="top-actions">{periods[0] && <span className="period-chip"><CalendarDays aria-hidden="true" /> Latest AY {periods[0].academicYear}</span>}<Link className="header-avatar" to="/account" aria-label="Account">{initials}</Link></div>
       </header>
       <main className="page">
-        {error && <p role="alert">{error}</p>}
         {periodError && <p role="alert">{periodError} <button className="button secondary" onClick={retryPeriods}>Retry periods</button></p>}
         <Outlet />
       </main>
