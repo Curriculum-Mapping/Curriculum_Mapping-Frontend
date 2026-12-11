@@ -1377,6 +1377,9 @@ details[open] > .workspace-history-disclosure .workspace-history-chevron { trans
   .manage-courses-layout .lecturer-course-filters { grid-template-columns: minmax(0, 1fr); }
   .manage-courses-layout .lecturer-course-available-list { max-height: 18rem; }
 }
+.form-grid label > .course-field-caption { color: inherit; }
+.course-field-caption > span { color: #e11d48; }
+
 .course-major-fieldset {
   min-width: 0;
   padding: 10px 12px;

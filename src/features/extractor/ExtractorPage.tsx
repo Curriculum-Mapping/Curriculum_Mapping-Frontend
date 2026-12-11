@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { BackButton } from '../../components/ui'
 import { useApp } from '../../context/AppContext'
 import { api, listAllCourses } from '../../services/api'
+import { useDailyAllowance, type AllowanceActions } from '../../services/useDailyAllowance'
 import { useWorkspaceData } from '../../services/useWorkspaceData'
 import type { Course } from '../../types/domain'
 import { featureBackState } from '../../utils/featureNavigation'
@@ -17,6 +18,7 @@ import './extractor.css'
 
 export default function Extractor() {
   const { profile } = useApp()
+  const allowance = useDailyAllowance('extraction')
   const [search] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -57,6 +59,7 @@ export default function Extractor() {
             <h1 id="extractor-title">Syllabus extractor</h1>
             <p>{profile?.role === 'LECTURER' ? 'Extract CLOs from a syllabus or enter them manually.'
               : 'Upload a syllabus, extract outcomes, and review them against the source document.'}</p>
+            <p role="status">{allowance.label}</p>
           </div>
         </div>
       </header>
@@ -65,7 +68,7 @@ export default function Extractor() {
       {error ? <Notice kind="error">{error} <button type="button" className="extractor-text-button" onClick={retry}>Try again</button></Notice>
       : !data ? <p role="status">Loading course offerings…</p> : selected ? (
         <SelectedExtractor key={selected.id + ':' + confirmed} courseId={selected.id} confirmed={confirmed}
-          coursePicker={coursePicker} onGuardChange={onGuardChange} />
+          coursePicker={coursePicker} onGuardChange={onGuardChange} allowance={allowance} />
       ) : (
         <>
           {coursePicker}
@@ -101,8 +104,8 @@ export default function Extractor() {
   )
 }
 
-function SelectedExtractor({ courseId, confirmed, coursePicker, onGuardChange }: {
-  courseId: string; confirmed: boolean; coursePicker: ReactNode
+function SelectedExtractor({ courseId, confirmed, coursePicker, onGuardChange, allowance }: {
+  courseId: string; confirmed: boolean; coursePicker: ReactNode; allowance: AllowanceActions
   onGuardChange: (id: string, dirty: boolean, busy: boolean) => void
 }) {
   const load = useCallback((signal: AbortSignal) => api.courseDetail(courseId, signal), [courseId])
@@ -111,7 +114,7 @@ function SelectedExtractor({ courseId, confirmed, coursePicker, onGuardChange }:
   if (error) return <>{coursePicker}<Notice kind="error">{error} <button type="button" className="extractor-text-button" onClick={retry}>Try again</button></Notice></>
   if (!data) return <>{coursePicker}<p role="status">Loading syllabus workspace…</p></>
   if (confirmed) return <>{coursePicker}<ConfirmedCloView course={data} /></>
-  return <ExtractorReview key={editorKey} course={data} coursePicker={coursePicker} onGuardChange={onGuardChange}
+  return <ExtractorReview key={editorKey} course={data} coursePicker={coursePicker} onGuardChange={onGuardChange} allowance={allowance}
     onReload={() => { retry(); setEditorKey((key) => key + 1) }} />
 }
 

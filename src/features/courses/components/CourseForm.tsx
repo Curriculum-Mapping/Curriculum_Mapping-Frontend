@@ -49,8 +49,14 @@ export default function CourseForm({ course, onCancel, onSave }: {
   }
 
   return <form className="form-grid" onSubmit={submit}>
-    <label>Course Code <span>*</span><input name="code" defaultValue={course?.code} placeholder="e.g. CS344" required maxLength={32}/></label>
-    <label>Course Title <span>*</span><input name="title" defaultValue={course?.title} placeholder="e.g. Cloud Computing & Microservices" required maxLength={191}/></label>
+    <label>
+      <span className="course-field-caption">Course Code&nbsp;<span aria-hidden="true">*</span></span>
+      <input name="code" defaultValue={course?.code} placeholder="e.g. CS344" required maxLength={32}/>
+    </label>
+    <label>
+      <span className="course-field-caption">Course Title&nbsp;<span aria-hidden="true">*</span></span>
+      <input name="title" defaultValue={course?.title} placeholder="e.g. Cloud Computing & Microservices" required maxLength={191}/>
+    </label>
     {majors.error ? <p className="form-error" role="alert">{majors.error}{' '}
       <button type="button" className="button secondary" onClick={majors.retry}>Retry majors</button></p>
       : !majors.data ? <p role="status">Loading majors…</p>
@@ -65,8 +71,14 @@ export default function CourseForm({ course, onCancel, onSave }: {
       </fieldset>}
     <div className="form-row three"><PeriodFields periods={periods.length ? periods : period ? [period] : []} value={period ?? periods[0]} disabled={Boolean(course)} onChange={setPeriod} /></div>
     <div className="form-row">
-      <label>Credits <span>*</span><input name="credits" type="number" min="1" max="10" step="0.5" defaultValue={course?.credits ?? 3} required/></label>
-      <label>Study Hours <span>*</span><input name="studyHours" type="number" min="1" max="300" step="1" defaultValue={course?.studyHours ?? 60} required/></label>
+      <label>
+        <span className="course-field-caption">Credits&nbsp;<span aria-hidden="true">*</span></span>
+        <input name="credits" type="number" min="1" max="10" step="0.5" defaultValue={course?.credits ?? 3} required/>
+      </label>
+      <label>
+        <span className="course-field-caption">Study Hours&nbsp;<span aria-hidden="true">*</span></span>
+        <input name="studyHours" type="number" min="1" max="300" step="1" defaultValue={course?.studyHours ?? 60} required/>
+      </label>
     </div>
     <label>Description <small>Optional</small><textarea name="description" rows={4} maxLength={10000} defaultValue={course?.description ?? ''}/></label>
     {!period && !periods.length && <p className="form-error">No academic periods are available.</p>}

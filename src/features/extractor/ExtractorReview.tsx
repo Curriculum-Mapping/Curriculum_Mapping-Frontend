@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useApp } from '../../context/AppContext'
 import { api } from '../../services/api'
+import type { AllowanceActions } from '../../services/useDailyAllowance'
 import { WorkspaceError } from '../../services/workspaceService'
 import type { CloItem, Course, ExtractionRun, Syllabus } from '../../types/domain'
 import { featureBackState } from '../../utils/featureNavigation'
@@ -31,15 +32,17 @@ function initialReview(course: Course) {
   return { items: confirmed?.items ?? [], sourceExtractionId: confirmed?.sourceExtractionId ?? null }
 }
 
-export default function ExtractorReview({ course, coursePicker, onGuardChange, onReload }: {
+export default function ExtractorReview({ course, coursePicker, onGuardChange, onReload, allowance }: {
   course: Course
   coursePicker: ReactNode
   onGuardChange: (id: string, dirty: boolean, busy: boolean) => void
   onReload: () => void
+  allowance: AllowanceActions
 }) {
   const { profile, invalidate } = useApp()
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
+  const submitting = useRef(false)
   const queueKey = useRef<{ syllabusId: string; key: string } | null>(null)
   const applyScan = useRef(!course.draft)
   const [syllabus, setSyllabus] = useState(course.syllabus)
@@ -58,6 +61,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   const [pollError, setPollError] = useState('')
   const [pollAttempt, setPollAttempt] = useState(0)
   const [action, setAction] = useState('')
+  const [retryFile, setRetryFile] = useState<File>()
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState<ReviewConflict>()
   const [comparison, setComparison] = useState<Course>()
@@ -119,6 +123,8 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   }, [jobId, pollAttempt])
 
   async function run(label: string, operation: () => Promise<void>) {
+    if (submitting.current) return
+    submitting.current = true
     setAction(label)
     setError('')
     setSuccess('')
@@ -130,20 +136,25 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
         setConflict(failure.code)
       }
     } finally {
+      submitting.current = false
       setAction('')
     }
   }
 
   async function startScan(document: Syllabus) {
     if (queueKey.current?.syllabusId !== document.id) queueKey.current = { syllabusId: document.id, key: crypto.randomUUID() }
-    const queued = await api.queueExtraction(document.id, queueKey.current.key)
-    queueKey.current = null
-    applyScan.current = true
-    setJob(queued)
-    setJobError('')
-    setWarnings([])
-    setSuggestion(undefined)
-    setJobId(queued.id)
+    try {
+      const queued = await api.queueExtraction(document.id, queueKey.current.key)
+      queueKey.current = null
+      applyScan.current = true
+      setJob(queued)
+      setJobError('')
+      setWarnings([])
+      setSuggestion(undefined)
+      setJobId(queued.id)
+    } finally {
+      allowance.refresh()
+    }
   }
 
   function chooseFiles(files: FileList | null) {
@@ -153,8 +164,24 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
       return
     }
     const file = files[0]
-    const proceed = () => void run('Uploading syllabus…', async () => {
-      const document = await api.upload(course.id, file)
+    const proceed = () => uploadAndScan(file)
+    if (manual && (syllabus || dirty)) {
+      setDialog({ title: 'Upload a syllabus?', text: 'The file starts a new review. Any saved manual outcomes remain in history.', label: 'Upload syllabus', proceed })
+    } else if (syllabus) {
+      setDialog({ title: 'Replace the syllabus?', text: 'The new file becomes current. Earlier saved reviews and confirmed sets remain in history.', label: 'Replace syllabus', proceed })
+    } else proceed()
+  }
+
+  function uploadAndScan(file: File) {
+    void run('Uploading syllabus…', async () => {
+      setRetryFile(undefined)
+      let document: Syllabus
+      try {
+        document = await api.upload(course.id, file)
+      } catch (failure) {
+        if (failure instanceof WorkspaceError && (failure.status === 429 || failure.status === 503)) setRetryFile(file)
+        throw failure
+      }
       setSyllabus(document)
       setManualEntry(false)
       setPage(1)
@@ -169,17 +196,15 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
       setBaseline({ items: [], sourceExtractionId: null })
       setSource(null)
       setItems([])
-      setAction('Queueing extraction…')
-      await startScan(document)
+      if (!allowance.exhausted) {
+        setAction('Queueing extraction…')
+        await startScan(document)
+      }
     })
-    if (manual && (syllabus || dirty)) {
-      setDialog({ title: 'Upload a syllabus?', text: 'The file starts a new review. Any saved manual outcomes remain in history.', label: 'Upload syllabus', proceed })
-    } else if (syllabus) {
-      setDialog({ title: 'Replace the syllabus?', text: 'The new file becomes current. Earlier saved reviews and confirmed sets remain in history.', label: 'Replace syllabus', proceed })
-    } else proceed()
   }
 
   function rescan(document: Syllabus) {
+    if (allowance.exhausted) return
     const proceed = () => void run('Queueing extraction…', () => startScan(document))
     if (dirty) {
       setDialog({ title: 'Run extraction again?', text: 'A successful extraction will replace your unsaved edits.', label: 'Run extraction', proceed })
@@ -255,7 +280,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
             <button className="extractor-button" type="button" disabled={busy || superseded} onClick={() => input.current?.click()}>
               <Upload size={16} aria-hidden="true" /> {manual ? 'Upload syllabus' : 'Replace syllabus'}
             </button>
-            {syllabus && !manual && <button className="extractor-button" type="button" disabled={busy || superseded} onClick={() => rescan(syllabus)}>
+            {syllabus && !manual && <button className="extractor-button" type="button" disabled={busy || superseded || allowance.exhausted} onClick={() => rescan(syllabus)}>
               <RefreshCw size={16} aria-hidden="true" /> {job?.status === 'FAILED' ? 'Retry extraction' : job ? 'Rescan syllabus' : 'Run extraction'}
             </button>}
           </div>
@@ -267,6 +292,8 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
       }} />
       {(action || (jobId && !pollError)) && <Processing>{action || (job?.status === 'QUEUED' ? 'Extraction queued…' : 'Extracting outcomes…')}</Processing>}
       {(error || conflict) && <Notice kind="error">{error || (superseded ? 'A newer review is current for this course.' : 'A different review revision is current.')}
+        {retryFile && !superseded && <button className="extractor-text-button" type="button" disabled={busy}
+          onClick={() => uploadAndScan(retryFile)}>Retry upload of {retryFile.name}</button>}
         {superseded && <button className="extractor-text-button" type="button" disabled={busy} onClick={openCurrentSyllabus}>
           Open current review
         </button>}

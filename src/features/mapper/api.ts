@@ -67,8 +67,12 @@ export const mapperApi = {
     write<Plo>(scopedPath(id ? `${catalogPath}/${encodeURIComponent(id)}` : catalogPath, specializationId), id ? 'PUT' : 'POST', data),
   course: (id: string, signal: AbortSignal, specializationId?: string, lecturerId?: string) =>
     request<MappingState>(scopedPath(mappingPath(id), specializationId, lecturerId), { signal }),
-  suggest: (id: string, inputVersion: string, specializationId?: string) =>
-    write<{ links: MappingLink[] }>(scopedPath(mappingPath(id) + '/suggestions', specializationId), 'POST', { inputVersion }),
+  suggest: (id: string, inputVersion: string, key: string, specializationId?: string) =>
+    request<{ links: MappingLink[] }>(scopedPath(mappingPath(id) + '/suggestions', specializationId), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+      body: JSON.stringify({ inputVersion }),
+    }),
   save: (id: string, { inputVersion, revision }: MappingState, links: MappingLink[], specializationId?: string) =>
     write<MappingState>(scopedPath(mappingPath(id), specializationId), 'PUT', { inputVersion, revision, links }),
 }

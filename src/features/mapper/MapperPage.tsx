@@ -1,8 +1,9 @@
 import { Archive, BookOpen, Check, ChevronDown, ClipboardList, Save, Sparkles, Workflow } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { useApp } from '../../context/AppContext'
 import { listAllCourses } from '../../services/api'
+import { useDailyAllowance, type AllowanceActions } from '../../services/useDailyAllowance'
 import { useWorkspaceData } from '../../services/useWorkspaceData'
 import { WorkspaceError } from '../../services/workspaceService'
 import { periodLabel } from '../../utils/courses'
@@ -20,6 +21,7 @@ import './mapper.css'
 
 export default function MapperPage() {
   const { profile } = useApp()
+  const allowance = useDailyAllowance('mapping')
   const openPloCatalog = useLocation().state?.openPloCatalog === true
   const [search, setSearch] = useSearchParams()
   const [courseRevision, setCourseRevision] = useState(0)
@@ -80,14 +82,15 @@ export default function MapperPage() {
   const majorPicker = <MajorPicker majors={eligibleMajors} selectedId={specializationId}
     disabled={guard.busy} onChange={chooseSpecialization} />
   const selectedCourse = scopeReady && selected && <SelectedCourse key={`${specializationId ?? ''}:${selected.id}`} courseId={selected.id}
-    specializationId={specializationId} coordinator={coordinator} courseRevision={courseRevision} onGuardChange={setGuard} />
+    specializationId={specializationId} coordinator={coordinator} courseRevision={courseRevision} onGuardChange={setGuard} allowance={allowance} />
 
   return <section className="extractor mapper" aria-labelledby="mapper-title">
     <header className={coordinator ? 'mapper-coordinator-header' : 'extractor-header'}>
       <div className="extractor-header-copy">
         <div className="extractor-header-icon"><Workflow size={26} aria-hidden="true" /></div>
         <div><h1 id="mapper-title">CLO–PLO Mapper</h1>
-          <p>{coordinator ? profile.program.name : 'Compare confirmed CLOs with your program’s PLOs.'}</p></div>
+          <p>{coordinator ? profile.program.name : 'Compare confirmed CLOs with your program’s PLOs.'}</p>
+          <p role="status">{allowance.label}</p></div>
       </div>
       {coordinator && <div className="mapper-scope-actions">
         {majorPicker}
@@ -143,8 +146,8 @@ export default function MapperPage() {
 
 type MappingGuard = { busy: boolean; dirty: boolean }
 
-function SelectedCourse({ courseId, specializationId, coordinator, courseRevision, onGuardChange }: {
-  courseId: string; specializationId?: string; coordinator: boolean; courseRevision: number
+function SelectedCourse({ courseId, specializationId, coordinator, courseRevision, onGuardChange, allowance }: {
+  courseId: string; specializationId?: string; coordinator: boolean; courseRevision: number; allowance: AllowanceActions
   onGuardChange: (guard: MappingGuard) => void
 }) {
   const [lecturerId, setLecturerId] = useState<string>()
@@ -164,18 +167,20 @@ function SelectedCourse({ courseId, specializationId, coordinator, courseRevisio
       </span>
     </label>}
     <CourseMapping key={`${data.lecturer?.id ?? ''}:${data.inputVersion}:${data.revision}`} courseId={courseId}
-      initial={data} coordinator={coordinator} specializationId={specializationId} reload={retry} onGuardChange={onGuardChange} />
+      initial={data} coordinator={coordinator} specializationId={specializationId} reload={retry} onGuardChange={onGuardChange} allowance={allowance} />
   </>
 }
 
-function CourseMapping({ courseId, specializationId, initial, coordinator, reload, onGuardChange }: {
-  courseId: string; specializationId?: string; initial: MappingState; coordinator: boolean
+function CourseMapping({ courseId, specializationId, initial, coordinator, reload, onGuardChange, allowance }: {
+  courseId: string; specializationId?: string; initial: MappingState; coordinator: boolean; allowance: AllowanceActions
   reload: () => void; onGuardChange: (guard: MappingGuard) => void
 }) {
   const [state, setState] = useState(initial)
   const [links, setLinks] = useState(initial.links)
   const [suggestions, setSuggestions] = useState<MappingLink[]>()
   const [action, setAction] = useState('')
+  const submitting = useRef(false)
+  const suggestionKey = useRef<string | undefined>(undefined)
   const [feedback, setFeedback] = useState('')
   const [failure, setFailure] = useState<{ message: string; conflict: boolean }>()
   const { confirmed, major, majorPlos, status } = state
@@ -196,6 +201,8 @@ function CourseMapping({ courseId, specializationId, initial, coordinator, reloa
   }, [busy, dirty, onGuardChange])
 
   async function run(label: string, operation: () => Promise<void>) {
+    if (submitting.current) return
+    submitting.current = true
     setAction(label)
     setFailure(undefined)
     setFeedback('')
@@ -204,15 +211,29 @@ function CourseMapping({ courseId, specializationId, initial, coordinator, reloa
     } catch (error) {
       setFailure({ message: errorMessage(error), conflict: error instanceof WorkspaceError && error.code === 'MAPPING_CHANGED' })
     } finally {
+      submitting.current = false
       setAction('')
     }
   }
 
   function generate() {
+    if (allowance.exhausted) return
     void run('Comparing outcomes with Gemini…', async () => {
-      const result = await mapperApi.suggest(courseId, state.inputVersion, specializationId)
-      setSuggestions(result.links)
-      if (!result.links.length) setFeedback('Gemini found no clear matches.')
+      suggestionKey.current ??= crypto.randomUUID()
+      try {
+        const result = await mapperApi.suggest(courseId, state.inputVersion, suggestionKey.current, specializationId)
+        suggestionKey.current = undefined
+        setSuggestions(result.links)
+        if (!result.links.length) setFeedback('Gemini found no clear matches.')
+      } catch (error) {
+        if (!(error instanceof WorkspaceError)
+          || !['NETWORK_ERROR', 'INVALID_RESPONSE', 'MAPPING_IN_PROGRESS', 'SERVER_ERROR'].includes(error.code)) {
+          suggestionKey.current = undefined
+        }
+        throw error
+      } finally {
+        allowance.refresh()
+      }
     })
   }
 
@@ -273,7 +294,7 @@ function CourseMapping({ courseId, specializationId, initial, coordinator, reloa
               {confirmed && <p className="mapper-muted">{confirmed.items.length} confirmed CLOs · Version {confirmed.versionNumber}</p>}</div>
           </div>
           {ready && <div className="mapper-actions">
-            <button type="button" className="extractor-button" onClick={generate} disabled={busy || failure?.conflict}>
+            <button type="button" className="extractor-button" onClick={generate} disabled={busy || failure?.conflict || allowance.exhausted}>
               <Sparkles size={16} aria-hidden="true" /> Suggest with Gemini
             </button>
             {newSuggestions.length > 0 && <button type="button" className="extractor-button"
