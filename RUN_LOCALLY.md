@@ -52,40 +52,93 @@ npm run build
 For a fresh fixture, seed the demo courses and accounts. Enter a local password of at least 12 characters at the prompt, then use it to sign in as `lecturer@example.edu` or `coordinator@example.edu`. Skip the seed if you already have development accounts and courses.
 
 ```sh
-printf 'Choose a fixture password (12+ characters): '
-read -rs SEED_PASSWORD
-printf '\n'
-SEED_PASSWORD="$SEED_PASSWORD" npm run db:seed
-unset SEED_PASSWORD
+(
+  printf 'Choose a fixture password (12+ characters): '
+  read -rs fixture_password
+  printf '\n'
+  SEED_PASSWORD="$fixture_password" npm run db:seed
+)
 ```
 
-## 2. Start the DOCX converter when you need Word uploads
+### Create a local Program Coordinator account
 
-PDF uploads and manual CLO entry work with the Backend alone. For DOCX previews, open a separate terminal in `Backend/` and keep it running:
+With MySQL running, paste this block into a terminal in `Backend/` after the migration and build above. It prompts for an unused email, a display name, and a password of at least 12 characters. The password stays hidden while you type.
 
 ```sh
-docker build -t curriculum-docx-converter:phase2b2 docker/docx
+(
+  printf 'New coordinator email: '
+  read -r coordinator_email
+  printf 'Display name: '
+  read -r coordinator_name
+  printf 'New password (12+ characters): '
+  read -rs coordinator_password
+  printf '\n'
 
-socket_dir=$(mktemp -d /tmp/cm-docx.XXXXXXXX)
-export DOCX_CONVERTER_SOCKET="$socket_dir/converter.sock"
-docker_endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
-export DOCX_DOCKER_SOCKET="${docker_endpoint#unix://}"
-printf 'DOCX_CONVERTER_SOCKET=%s\n' "$DOCX_CONVERTER_SOCKET"
-
-npm run docx:runner
+  PROVISION_PASSWORD="$coordinator_password" npm run user:provision -- \
+    PROGRAM_COORDINATOR "$coordinator_email" "$coordinator_name" CS "Computer Science"
+)
 ```
 
-The runner starts an isolated container for each admitted conversion. The command above uses the Unix socket from your active local Docker context. Copy the printed `DOCX_CONVERTER_SOCKET=...` line for the next step. If you override document or converter limits, use the same values in both terminals. The runner reads its shell environment.
+When you see `Account provisioned.`, sign in with the email and password you entered. The example uses the local Computer Science program. For another program, replace `CS` and `"Computer Science"` with its existing code and name. The command uses the database configured for the Backend.
 
-## 3. Start the Backend and Frontend
+The daily extraction allowance resets at midnight Cambodia time. After the reset, retry an extraction from the saved syllabus preview.
 
-In the Backend terminal, run `npm run dev`. If you started the DOCX runner, prefix the command with the exact line it printed:
+## 2. Start the Backend
+
+For PDF uploads and manual CLO entry, run `npm run dev` in `Backend/`.
+
+For Word uploads, stop any Backend already running on port 5001 with Ctrl+C in its terminal. Start Docker and paste the whole block below into a terminal in `Backend/`. It starts the converter and Backend together, so both use the same private socket. Keep this terminal open while using the app.
+
+```sh
+(
+  set -e
+  docker_endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
+  if [ "${docker_endpoint#unix://}" = "$docker_endpoint" ]; then
+    printf 'Select a local Docker context with a Unix socket and retry.\n' >&2
+    exit 1
+  fi
+
+  export DOCX_DOCKER_SOCKET="${docker_endpoint#unix://}"
+  docx_image=curriculum-docx-converter:phase2b2
+  docker --host "$docker_endpoint" build --load --tag "$docx_image" docker/docx
+  docker --host "$docker_endpoint" image inspect --format '{{.Id}}' "$docx_image"
+
+  socket_dir=$(mktemp -d /tmp/cm-docx.XXXXXXXX)
+  export DOCX_CONVERTER_SOCKET="$socket_dir/converter.sock"
+  node dist/scripts/docx-runner.js &
+  docx_runner_pid=$!
+  stop_docx_runner() {
+    kill "$docx_runner_pid" 2>/dev/null || true
+    wait "$docx_runner_pid" 2>/dev/null || true
+    rmdir "$socket_dir" 2>/dev/null || true
+  }
+  trap stop_docx_runner EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  for attempt in {1..60}; do
+    [ -S "$DOCX_CONVERTER_SOCKET" ] && break
+    kill -0 "$docx_runner_pid" 2>/dev/null || break
+    sleep 0.25
+  done
+  if [ ! -S "$DOCX_CONVERTER_SOCKET" ]; then
+    printf 'The converter could not start. Check the runner output above.\n' >&2
+    exit 1
+  fi
+
+  npm run dev
+)
+```
+
+The block uses the current `Backend/docker/docx/Dockerfile` and tags the image `curriculum-docx-converter:phase2b2`, the exact name the runner looks up. The runner starts an isolated container for each conversion. If you override converter or document limits, export them in this terminal before running the block so both processes receive them.
+
+If you already have a healthy converter running in a separate terminal, restart just the Backend with its live socket path. Replace the example below with that path.
 
 ```sh
 DOCX_CONVERTER_SOCKET=/tmp/cm-docx.EXAMPLE/converter.sock npm run dev
 ```
 
-Replace the example path with the printed path. Restart the Backend with the new path if you restart the converter using a newly created directory.
+## 3. Start the Frontend
 
 Open another terminal in `Frontend/`:
 
@@ -100,5 +153,5 @@ The example Frontend configuration proxies `/api` to `http://127.0.0.1:5001`. If
 ## Quick checks and shutdown
 
 - If sign-in fails to reach the server, run `curl --fail http://127.0.0.1:5001/api/health` and check `API_PROXY_TARGET`.
-- If DOCX preparation is unavailable, check that the runner printed its listening message and that the Backend uses the same socket. Once the runner is available, use **Retry DOCX preparation** in the application.
-- Stop the Frontend, Backend, and converter terminals with Ctrl+C. If you used the Docker MySQL fixture, run `docker stop curriculum-mysql-dev`. The named volume keeps the fixture data for the next run.
+- If DOCX preparation is unavailable, check that the Backend started through the Word upload block in step 2 and that the terminal shows both the converter listening message and the Backend ready message. If the page offers **Retry upload**, the file still needs to be uploaded. For a saved DOCX with failed preparation, use **Retry DOCX preparation**.
+- Stop the Frontend and Backend terminals with Ctrl+C. The Word upload block stops its converter when it exits. If you used the Docker MySQL fixture, run `docker stop curriculum-mysql-dev`. The named volume keeps the fixture data for the next run.

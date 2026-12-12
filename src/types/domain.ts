@@ -76,6 +76,7 @@ export interface ExtractionRun {
   id: string
   syllabusId: string
   status: 'QUEUED' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED'
+  stage?: 'NORMALIZING' | 'EXTRACTING_CLOS' | 'VALIDATING'
   createdAt: string
   requestedByName?: string
   preparationStatus?: Syllabus['preparationStatus']
@@ -84,6 +85,17 @@ export interface ExtractionRun {
     warnings: string[]
     suggestedCourseTitle: string | null
     suggestedCourseDescription: string | null
+    language?: { sourceLanguages: string[]; outputLanguage: 'en'; translationApplied: boolean }
+    processing?: { totalMs?: number }
+    quality?: {
+      status: 'available' | 'unavailable'
+      extractedCount: number
+      precision: number | null
+      recall: number | null
+      f1: number | null
+      unavailableReason?: string
+    }
+    sourceVerification?: { verifiedCount: number; extractedCount: number }
   }
   failure?: { code: string; message: string }
 }

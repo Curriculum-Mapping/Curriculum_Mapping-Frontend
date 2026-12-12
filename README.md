@@ -18,6 +18,8 @@ First-time setup requires at least one complete course selection. If no eligible
 
 Open an offering to upload a PDF or DOCX, preview the prepared PDF, run or retry extraction, and save or confirm a revision-checked review. Coordinators can reopen active confirmations in their program, and lecturers can reopen their own. Coordinators see lecturer-confirmed versions in History. Lecturers see their own uploads, extraction runs, saved drafts, and confirmations. Visible versions support previews, downloads, or exports as applicable.
 
+The Extractor shows actual progress through syllabus reading, CLO identification and validation. Multilingual Gemini results show the detected languages and whether translation was applied. Review the proposed English CLOs alongside the original syllabus preview. The result panel shows Backend processing time, original CLO count, AI-estimated precision, recall and F1, and separate source verification when those fields are available. Hover, focus or tap the question icon for the formulas. Editing the draft preserves the original scores. Historical results show the data saved at extraction time, with absent values marked unavailable. [Quality assessment](../Documentation/Implementation/EXTRACTION_QUALITY_ASSESSMENT.md)
+
 Appearance follows the account across sessions. Activities uses Cambodia-local dates. Lecturers can link confirmed CLOs to the selected PLO catalog in Mapper. Coordinators review those mappings and can publish an academic-year snapshot and export its coverage matrix from **Published maps**.
 
 ## Local development
