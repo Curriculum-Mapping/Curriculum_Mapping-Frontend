@@ -42,12 +42,16 @@ EXTRACTION_MOCK_MODE=sample
 
 Mock extraction lets you test uploads, previews, and CLO review without a Gemini key. AI Mapper suggestions require a Gemini key in the Backend environment. Manual mapping is available with the mock setup.
 
-With MySQL ready, run the migration and build:
+For live extraction, set `EXTRACTION_PROVIDER=gemini` and `GEMINI_API_KEY` in `Backend/.env`. Use the project’s configured `GEMINI_MODEL`. Restart the Backend after changing these settings.
+
+With MySQL ready and the Backend stopped, run these commands against your local development database. Run them on an existing checkout as well as a fresh one after pulling the Phase 4C changes.
 
 ```sh
-npm run db:migrate
+npm run db:migrate -- --config prisma7.config.ts
 npm run build
 ```
+
+The migration `20261213090000_extraction_admission_guard` preserves existing extraction jobs and daily usage records. The updated Backend requires it before accepting new extraction jobs. There is no need to reseed an existing database.
 
 For a fresh fixture, seed the demo courses and accounts. Enter a local password of at least 12 characters at the prompt, then use it to sign in as `lecturer@example.edu` or `coordinator@example.edu`. Skip the seed if you already have development accounts and courses.
 
@@ -80,8 +84,6 @@ With MySQL running, paste this block into a terminal in `Backend/` after the mig
 ```
 
 When you see `Account provisioned.`, sign in with the email and password you entered. The example uses the local Computer Science program. For another program, replace `CS` and `"Computer Science"` with its existing code and name. The command uses the database configured for the Backend.
-
-The daily extraction allowance resets at midnight Cambodia time. After the reset, retry an extraction from the saved syllabus preview.
 
 ## 2. Start the Backend
 
@@ -130,7 +132,7 @@ For Word uploads, stop any Backend already running on port 5001 with Ctrl+C in i
 )
 ```
 
-The block uses the current `Backend/docker/docx/Dockerfile` and tags the image `curriculum-docx-converter:phase2b2`, the exact name the runner looks up. The runner starts an isolated container for each conversion. If you override converter or document limits, export them in this terminal before running the block so both processes receive them.
+The block builds the current `Backend/docker/docx/Dockerfile`. Keep the `curriculum-docx-converter:phase2b2` tag because the runner looks up that exact name. The runner starts an isolated container for each conversion. If you override converter or document limits, export them in this terminal before running the block so both processes receive them.
 
 If you already have a healthy converter running in a separate terminal, restart just the Backend with its live socket path. Replace the example below with that path.
 
@@ -149,6 +151,12 @@ npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
 The example Frontend configuration proxies `/api` to `http://127.0.0.1:5001`. If you already have a Frontend `.env`, check that `API_PROXY_TARGET` matches the Backend port. Open [http://127.0.0.1:5173](http://127.0.0.1:5173) and sign in there.
+
+## Extraction queue and daily allowance
+
+- A **busy extraction service** message means the shared queue is full. The syllabus stays available and the rejected request leaves your daily allowance intact. Wait for a job to finish, then click **Run extraction** on the saved syllabus.
+- **Daily extractions** shows the number of attempts remaining. At **0 of 3 remaining**, wait for the reset at midnight Cambodia time, then retry from the saved syllabus.
+- The Backend defaults to **3 outstanding extraction jobs** across all users, including the active job. For local testing, `EXTRACTION_MAX_OUTSTANDING_JOBS` in `Backend/.env` accepts whole numbers from 1 to 16. Restart the Backend after changing it.
 
 ## Quick checks and shutdown
 
