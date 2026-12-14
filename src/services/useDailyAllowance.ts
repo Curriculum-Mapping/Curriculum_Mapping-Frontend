@@ -4,7 +4,7 @@ import { request } from '../features/auth/api'
 type Operation = 'extraction' | 'mapping'
 type DailyAllowance = { limit: number; remaining: number; resetAt: string }
 
-export type AllowanceActions = { exhausted: boolean; refresh: () => void }
+export type AllowanceActions = { exhausted: boolean; resetAt?: string; refresh: () => void }
 
 export function useDailyAllowance(operation: Operation) {
   const [allowance, setAllowance] = useState<DailyAllowance>()
@@ -44,5 +44,5 @@ export function useDailyAllowance(operation: Operation) {
   const label = allowance
     ? `${name}: ${allowance.remaining} of ${allowance.limit} remaining`
     : failed ? `${name}: unavailable` : `${name}: loading…`
-  return { label, exhausted: allowance?.remaining === 0, refresh }
+  return { label, exhausted: allowance?.remaining === 0, resetAt: allowance?.resetAt, refresh }
 }

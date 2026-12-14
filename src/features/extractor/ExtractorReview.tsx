@@ -1,5 +1,5 @@
 import { FileText, RefreshCw, Upload } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useApp } from '../../context/AppContext'
@@ -9,7 +9,10 @@ import { WorkspaceError } from '../../services/workspaceService'
 import type { CloItem, Course, ExtractionRun, Syllabus } from '../../types/domain'
 import { featureBackState } from '../../utils/featureNavigation'
 import { ConfirmDialog, Notice, Processing } from './controls'
+import { extractionProgress } from './extractionStatus'
+import { ExtractionQuality } from './ExtractionQuality'
 import { extractorPath } from './navigation'
+import { preparationFailure } from './preparation'
 import { ReviewPanel, SyllabusPanel } from './ReviewPanels'
 
 interface DialogAction { title: string; text: string; label: string; proceed: () => void }
@@ -19,6 +22,9 @@ let nextOutcomeId = 0
 const editable = (outcomes: CloItem[]) => outcomes.map((item) => ({ ...item, id: nextOutcomeId++ }))
 const active = (run?: Pick<ExtractionRun, 'status'>) => run?.status === 'QUEUED' || run?.status === 'PROCESSING'
 const message = (failure: unknown) => failure instanceof Error ? failure.message : 'Could not complete this action.'
+const allowanceResetTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Phnom_Penh', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
 
 function initialReview(course: Course) {
   const { draft, latestConfirmedSet: confirmed, latestExtraction: extraction } = course
@@ -41,9 +47,11 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
 }) {
   const { profile, invalidate } = useApp()
   const navigate = useNavigate()
+  const allowanceNoticeId = useId()
   const input = useRef<HTMLInputElement>(null)
   const submitting = useRef(false)
   const queueKey = useRef<{ syllabusId: string; key: string } | null>(null)
+  const preparationAbort = useRef<AbortController | null>(null)
   const applyScan = useRef(!course.draft)
   const [syllabus, setSyllabus] = useState(course.syllabus)
   const [manualEntry, setManualEntry] = useState(false)
@@ -52,7 +60,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   const [items, setItems] = useState(() => editable(baseline.items))
   const [sourceExtractionId, setSource] = useState(baseline.sourceExtractionId)
   const [expectedRevision, setExpectedRevision] = useState(course.reviewRevision ?? 0)
-  const [job, setJob] = useState<Pick<ExtractionRun, 'id' | 'status'> | undefined>(course.latestExtraction)
+  const [job, setJob] = useState<Pick<ExtractionRun, 'id' | 'status' | 'stage' | 'preparationStatus'> | undefined>(course.latestExtraction)
   const [jobId, setJobId] = useState(() => active(course.latestExtraction) ? course.latestExtraction?.id : undefined)
   const [warnings, setWarnings] = useState(course.latestExtraction?.result?.warnings ?? [])
   const [suggestion, setSuggestion] = useState(course.latestExtraction?.result)
@@ -62,6 +70,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   const [pollAttempt, setPollAttempt] = useState(0)
   const [action, setAction] = useState('')
   const [retryFile, setRetryFile] = useState<File>()
+  const [pendingDocument, setPendingDocument] = useState<{ document: Syllabus; failed: boolean }>()
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState<ReviewConflict>()
   const [comparison, setComparison] = useState<Course>()
@@ -76,10 +85,14 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
   const busy = !!action || !!jobId
   const superseded = conflict === 'SYLLABUS_SUPERSEDED'
   const manual = syllabus ? syllabus.type === 'MANUAL' : manualEntry
+  const showAllowanceNotice = Boolean(syllabus && !manual && allowance.exhausted)
+  const resetTime = allowance.resetAt ? Date.parse(allowance.resetAt) : NaN
 
   useLayoutEffect(() => {
     onGuardChange(course.id, dirty, busy)
   }, [course.id, dirty, busy, onGuardChange])
+
+  useEffect(() => () => preparationAbort.current?.abort(), [])
 
   useEffect(() => {
     if (!dirty) return
@@ -179,28 +192,70 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
       try {
         document = await api.upload(course.id, file)
       } catch (failure) {
-        if (failure instanceof WorkspaceError && (failure.status === 429 || failure.status === 503)) setRetryFile(file)
+        if (failure instanceof WorkspaceError && (failure.status === 429 || failure.status === 503)
+          && failure.code !== 'DOCUMENT_GLOBAL_STORAGE_LIMIT') setRetryFile(file)
         throw failure
       }
-      setSyllabus(document)
-      setManualEntry(false)
-      setPage(1)
-      setExpectedRevision(0)
-      setConflict(undefined)
-      setComparison(undefined)
-      setJob(undefined)
-      setJobError('')
-      setWarnings([])
-      setSuggestion(undefined)
-      setScanTitle(undefined)
-      setBaseline({ items: [], sourceExtractionId: null })
-      setSource(null)
-      setItems([])
-      if (!allowance.exhausted) {
-        setAction('Queueing extraction…')
-        await startScan(document)
-      }
+      if (document.preparationStatus === 'PENDING') await waitForPreparation(document)
+      else await activateUpload(document)
     })
+  }
+
+  async function activateUpload(document: Syllabus) {
+    setPendingDocument(undefined)
+    setSyllabus(document)
+    setManualEntry(false)
+    setPage(1)
+    setExpectedRevision(0)
+    setConflict(undefined)
+    setComparison(undefined)
+    setJob(undefined)
+    setJobError('')
+    setWarnings([])
+    setSuggestion(undefined)
+    setScanTitle(undefined)
+    setBaseline({ items: [], sourceExtractionId: null })
+    setSource(null)
+    setItems([])
+    if (!allowance.exhausted) {
+      setAction('Queueing extraction…')
+      await startScan(document)
+    }
+  }
+
+  async function waitForPreparation(document: Syllabus, retry = false) {
+    const controller = new AbortController()
+    preparationAbort.current = controller
+    const deadline = AbortSignal.timeout(90_000)
+    const signal = AbortSignal.any([controller.signal, deadline])
+    setPendingDocument({ document, failed: retry })
+    setAction('Preparing PDF preview…')
+    try {
+      let preparation = await (retry ? api.retrySyllabusPreparation(document.id, signal) : api.syllabusPreparation(document.id, signal))
+      setPendingDocument({ document, failed: false })
+      while (preparation.status === 'PENDING') {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000))
+        signal.throwIfAborted()
+        preparation = await api.syllabusPreparation(document.id, signal)
+      }
+      if (preparation.status !== 'READY') {
+        setPendingDocument({ document, failed: true })
+        throw new Error(preparationFailure(preparation.failure))
+      }
+      if (!preparation.isCurrent) {
+        setPendingDocument(undefined)
+        throw new WorkspaceError('SYLLABUS_SUPERSEDED', 'A newer syllabus is current. Open the current review.')
+      }
+      await activateUpload({ ...document, preparationStatus: 'READY' })
+    } catch (failure) {
+      if (controller.signal.aborted) return
+      if (deadline.aborted) {
+        throw new Error('The DOCX is still preparing. Check its status again or open it later in course history.', { cause: failure })
+      }
+      throw failure
+    } finally {
+      preparationAbort.current = null
+    }
   }
 
   function rescan(document: Syllabus) {
@@ -280,17 +335,21 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
             <button className="extractor-button" type="button" disabled={busy || superseded} onClick={() => input.current?.click()}>
               <Upload size={16} aria-hidden="true" /> {manual ? 'Upload syllabus' : 'Replace syllabus'}
             </button>
-            {syllabus && !manual && <button className="extractor-button" type="button" disabled={busy || superseded || allowance.exhausted} onClick={() => rescan(syllabus)}>
+            {syllabus && !manual && <button className="extractor-button" type="button" disabled={busy || superseded || allowance.exhausted}
+              aria-describedby={showAllowanceNotice ? allowanceNoticeId : undefined} onClick={() => rescan(syllabus)}>
               <RefreshCw size={16} aria-hidden="true" /> {job?.status === 'FAILED' ? 'Retry extraction' : job ? 'Rescan syllabus' : 'Run extraction'}
             </button>}
           </div>
         </div>}
       </div>
+      {showAllowanceNotice && <Notice><span id={allowanceNoticeId}>Daily extraction limit reached.
+        {Number.isFinite(resetTime) && <> Extraction is available again on {allowanceResetTime.format(resetTime)} Cambodia time.</>}
+        {' '}You can still preview the syllabus and add outcomes manually.</span></Notice>}
       <input ref={input} type="file" accept=".pdf,.docx" hidden onChange={(event) => {
         chooseFiles(event.currentTarget.files)
         event.currentTarget.value = ''
       }} />
-      {(action || (jobId && !pollError)) && <Processing>{action || (job?.status === 'QUEUED' ? 'Extraction queued…' : 'Extracting outcomes…')}</Processing>}
+      {(action || (jobId && !pollError)) && <Processing>{action || extractionProgress(job)}</Processing>}
       {(error || conflict) && <Notice kind="error">{error || (superseded ? 'A newer review is current for this course.' : 'A different review revision is current.')}
         {retryFile && !superseded && <button className="extractor-text-button" type="button" disabled={busy}
           onClick={() => uploadAndScan(retryFile)}>Retry upload of {retryFile.name}</button>}
@@ -302,6 +361,10 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
           Compare saved review
         </button>}
       </Notice>}
+      {pendingDocument && !busy && !superseded && <button className="extractor-button" type="button"
+        onClick={() => void run('Checking document preparation…', () => waitForPreparation(pendingDocument.document, pendingDocument.failed))}>
+        {pendingDocument.failed ? 'Retry DOCX preparation' : 'Check DOCX preparation'}
+      </button>}
       {comparison && conflict === 'REVIEW_CONFLICT' && <section className="extractor-workspace-bar extractor-suggestions" aria-label="Latest saved review">
         <h3>Latest saved review</h3>
         <p>{comparison.syllabus?.id === syllabus?.id ? `Revision ${comparison.reviewRevision ?? 0}` : 'A newer syllabus is current.'}</p>
@@ -316,6 +379,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
         setPollError(''); setPollAttempt((value) => value + 1)
       }}>Retry status check</button></Notice>}
       {jobError && <Notice kind="error">{jobError}</Notice>}
+      {suggestion && <ExtractionQuality result={suggestion} />}
       {warnings.length > 0 && <Notice><ul>{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></Notice>}
       {!superseded && differentDescription && <details className="extractor-workspace-bar extractor-suggestions">
         <summary>Course details suggested by the syllabus</summary>
@@ -336,7 +400,7 @@ export default function ExtractorReview({ course, coursePicker, onGuardChange, o
           onManual={profile?.role === 'LECTURER' ? () => { setManualEntry(true); addOutcome() } : undefined} />}
         {(syllabus || manual) && <ReviewPanel items={items} busy={busy} conflict={Boolean(conflict)} dirty={dirty}
           hasDraft={Boolean((syllabus && course.draft?.syllabusVersion === syllabus.version) || success === 'Draft saved.')}
-          manual={manual} canSaveDraft={Boolean(syllabus || items.length)}
+          manual={manual} extractionExhausted={allowance.exhausted} canSaveDraft={Boolean(syllabus || items.length)}
           onAdd={addOutcome} onEdit={(id, statement) => setItems((previous) => previous.map((item) => item.id === id ? { ...item, statement } : item))}
           onRemove={(index) => setItems((previous) => previous.filter((_, position) => position !== index))} onMove={moveOutcome}
           onPage={syllabus?.preparationStatus === 'READY' ? (sourcePage) => {

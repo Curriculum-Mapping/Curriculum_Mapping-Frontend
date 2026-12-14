@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { onSessionExpired, sessionChanged, sessionVersion } from '../features/auth/api'
 import { api } from '../services/api'
@@ -18,7 +18,8 @@ interface AppState {
   invalidate: () => void
   selectionSaved: (selection: CourseSelection) => void
   signIn: (email: string, password: string) => Promise<void>
-  signOut: () => Promise<void>
+  signOut: () => void
+  signingOut: boolean
   saveTheme: (theme: Profile['theme']) => Promise<void>
 }
 
@@ -26,10 +27,27 @@ const AppContext = createContext<AppState | null>(null)
 
 const msg = (failure: unknown, fallback: string) => failure instanceof Error ? failure.message : fallback
 
+const logoutMarker = 'curriculum:logout-pending'
+const logoutUnconfirmed = 'Signed out of this workspace. The server session could not be confirmed as closed.'
+
+function hasPendingLogout() {
+  try { return localStorage.getItem(logoutMarker) !== null } catch { return false }
+}
+
+function markLogout(pending: boolean) {
+  try {
+    if (pending) localStorage.setItem(logoutMarker, '1')
+    else localStorage.removeItem(logoutMarker)
+  } catch { /* The in-memory session is still cleared when browser storage is unavailable. */ }
+}
+
+
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile] = useState<Profile | null | undefined>()
+  const [profile, setProfile] = useState<Profile | null | undefined>(() => hasPendingLogout() ? null : undefined)
   const [periods, setPeriods] = useState<AcademicPeriod[]>([])
-  const [sessionError, setSessionError] = useState('')
+  const [sessionError, setSessionError] = useState(() => hasPendingLogout() ? logoutUnconfirmed : '')
+  const [signingOut, setSigningOut] = useState(false)
+  const signOutInFlight = useRef(false)
   const [periodError, setPeriodError] = useState('')
   const [revision, setRevision] = useState(0)
   const [sessionAttempt, setSessionAttempt] = useState(0)
@@ -51,6 +69,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => onSessionExpired(expireSession), [expireSession])
 
   useEffect(() => {
+    function storage(event: StorageEvent) {
+      if (event.key === logoutMarker && event.newValue !== null) clearSession()
+    }
+    function pageShow(event: PageTransitionEvent) {
+      if (event.persisted) window.location.reload()
+    }
+    window.addEventListener('storage', storage)
+    window.addEventListener('pageshow', pageShow)
+    return () => {
+      window.removeEventListener('storage', storage)
+      window.removeEventListener('pageshow', pageShow)
+    }
+  }, [clearSession])
+
+  useEffect(() => {
+    if (hasPendingLogout()) return
     const controller = new AbortController()
     api.session(controller.signal).then((session) => {
       if (!controller.signal.aborted) setProfile(session)
@@ -84,17 +118,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
       invalidate()
     },
     signIn: async (email, password) => {
+      if (signOutInFlight.current) throw new Error('Sign-out is still in progress.')
       const next = await api.signIn(email, password)
+      markLogout(false)
       sessionChanged()
       setPeriods([])
       setPeriodError('')
       setSessionError('')
       setProfile(next)
     },
-    signOut: async () => {
-      await api.signOut()
+    signingOut,
+    signOut: () => {
+      if (signOutInFlight.current) return
+      signOutInFlight.current = true
+      setSigningOut(true)
+      markLogout(true)
       clearSession()
       setSessionError('')
+      void api.signOut().then(
+        () => markLogout(false),
+        () => setSessionError(logoutUnconfirmed),
+      ).finally(() => {
+        signOutInFlight.current = false
+        setSigningOut(false)
+      })
     },
     saveTheme: async (theme) => {
       const previous = profile?.theme

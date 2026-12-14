@@ -34,7 +34,7 @@ export class RetryAfter {
 
   remember(path: string, pause: Omit<Pause, 'scope'>) {
     let scope = scopeOf(path)
-    if (pause.code === 'API_RATE_LIMIT') scope = 'api'
+    if (pause.code === 'API_RATE_LIMIT' || (pause.code === 'RATE_LIMIT_STORE_BUSY' && scope !== 'sign-in' && scope !== 'session-end')) scope = 'api'
     if ((this.pauses.get(scope)?.until ?? 0) < pause.until) this.pauses.set(scope, { ...pause, scope })
   }
 

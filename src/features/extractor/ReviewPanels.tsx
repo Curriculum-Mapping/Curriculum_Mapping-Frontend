@@ -93,13 +93,14 @@ interface EditableClo extends CloItem {
   id: number
 }
 
-export function ReviewPanel({ items, busy, conflict, dirty, hasDraft, manual, canSaveDraft, onAdd, onEdit, onMove, onRemove, onPage, onDiscard, onSave, onConfirm }: {
+export function ReviewPanel({ items, busy, conflict, dirty, hasDraft, manual, extractionExhausted, canSaveDraft, onAdd, onEdit, onMove, onRemove, onPage, onDiscard, onSave, onConfirm }: {
   items: EditableClo[]
   busy: boolean
   conflict: boolean
   dirty: boolean
   hasDraft: boolean
   manual: boolean
+  extractionExhausted: boolean
   canSaveDraft: boolean
   onAdd: () => void
   onEdit: (id: number, statement: string) => void
@@ -143,7 +144,7 @@ export function ReviewPanel({ items, busy, conflict, dirty, hasDraft, manual, ca
         ))}</ol> : <div className="extractor-panel-empty extractor-review-empty">
           <span className="extractor-empty-icon"><ListChecks size={25}aria-hidden="true" /></span>
           <strong>No outcomes to review</strong>
-          <p>{manual ? 'Add a learning outcome to start your review.' : 'Run extraction or add a statement from the syllabus.'}</p>
+          <p>{manual || extractionExhausted ? 'Add a learning outcome to start your review.' : 'Run extraction or add a statement from the syllabus.'}</p>
         </div>}
       </div>
       <div className="extractor-review-footer">

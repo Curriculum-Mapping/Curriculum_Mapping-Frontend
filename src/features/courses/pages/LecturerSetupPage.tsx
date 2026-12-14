@@ -192,7 +192,7 @@ function SelectionForm({ manage, offerings, initialSaved, majors, initialPrefere
           </li>)}
         </ul> : <EmptyState compact icon={<BookOpenCheck />} title={available.length ? 'No matching courses' : 'No available course offerings'}
           description={available.length ? 'Try a different search or academic year.' : offerings.length
-            ? 'All available offerings are already in your workspace.' : 'Course offerings will appear here when your program coordinator creates them.'} />}
+            ? 'All available offerings are already in your workspace.' : 'Contact your Program Coordinator to request an eligible course offering.'} />}
         {(!manage || available.length > 0) && <footer className="setup-actions lecturer-course-actions">
           <span role="status">{chosen.length} {manage ? 'new ' : ''}{chosen.length === 1 ? 'offering' : 'offerings'} selected</span>
           <Button disabled={!canSave} onClick={() => void submit()}>
