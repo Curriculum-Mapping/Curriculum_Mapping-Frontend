@@ -73,7 +73,6 @@ function AccuracyMethod() {
 
 export function ExtractionQuality({ result }: { result: NonNullable<ExtractionRun['result']> }) {
   const language = result.language
-  const quality = result.quality?.status === 'available' ? result.quality : undefined
   const evidence = sourceEvidenceMessage(result)
   return <section className="extractor-workspace-bar extractor-quality" aria-label="Original extraction result">
     <h3>Extraction completed</h3>
@@ -87,17 +86,6 @@ export function ExtractionQuality({ result }: { result: NonNullable<ExtractionRu
       <div><dt>Processing time</dt><dd>{formatProcessingTime(result.processing?.totalMs)}</dd></div>
       <div><dt>Extracted CLOs</dt><dd>{result.clos.length}</dd></div>
     </dl>
-    <div className="extractor-quality-section">
-      <div className="extractor-quality-heading">
-        <h4>Accuracy</h4><AccuracyMethod /><span>AI-estimated</span>
-      </div>
-      <dl className="extractor-quality-details">
-        <div><dt>Precision</dt><dd>{formatAgreement(quality?.precision)}</dd></div>
-        <div><dt>Recall</dt><dd>{formatAgreement(quality?.recall)}</dd></div>
-        <div><dt>F1 score</dt><dd>{formatAgreement(quality?.f1)}</dd></div>
-      </dl>
-      {!quality && <p>{result.quality ? 'A reliable reference comparison was unavailable for this extraction.' : 'Agreement scores are unavailable for this extraction.'}</p>}
-    </div>
     <div className="extractor-quality-section">
       <strong>{evidence.title}</strong>
       {evidence.detail && <p>{evidence.detail}</p>}
