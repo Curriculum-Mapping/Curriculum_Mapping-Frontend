@@ -82,7 +82,8 @@ export default function MapperPage() {
   const majorPicker = <MajorPicker majors={eligibleMajors} selectedId={specializationId}
     disabled={guard.busy} onChange={chooseSpecialization} />
   const selectedCourse = scopeReady && selected && <SelectedCourse key={`${specializationId ?? ''}:${selected.id}`} courseId={selected.id}
-    specializationId={specializationId} coordinator={coordinator} courseRevision={courseRevision} onGuardChange={setGuard} allowance={allowance} />
+    specializationId={specializationId} coordinatorId={coordinator ? profile.id : undefined}
+    courseRevision={courseRevision} guard={guard} onGuardChange={setGuard} allowance={allowance} />
 
   return <section className="extractor mapper" aria-labelledby="mapper-title">
     <header className={coordinator ? 'mapper-coordinator-header' : 'extractor-header'}>
@@ -146,33 +147,46 @@ export default function MapperPage() {
 
 type MappingGuard = { busy: boolean; dirty: boolean }
 
-function SelectedCourse({ courseId, specializationId, coordinator, courseRevision, onGuardChange, allowance }: {
-  courseId: string; specializationId?: string; coordinator: boolean; courseRevision: number; allowance: AllowanceActions
-  onGuardChange: (guard: MappingGuard) => void
+function SelectedCourse({ courseId, specializationId, coordinatorId, courseRevision, guard, onGuardChange, allowance }: {
+  courseId: string; specializationId?: string; coordinatorId?: string; courseRevision: number; allowance: AllowanceActions
+  guard: MappingGuard; onGuardChange: (guard: MappingGuard) => void
 }) {
   const [lecturerId, setLecturerId] = useState<string>()
+  const [pendingLecturerId, setPendingLecturerId] = useState<string>()
   const load = useCallback((signal: AbortSignal) => mapperApi.course(courseId, signal, specializationId, lecturerId), [courseId, specializationId, lecturerId])
   const { data, error, retry } = useWorkspaceData(load, true, courseRevision)
   if (error) return <Notice kind="error">{error}{' '}
     <button type="button" className="extractor-text-button" onClick={lecturerId ? () => setLecturerId(undefined) : retry}>Reload course</button></Notice>
   if (!data) return <p role="status">Loading course mapping…</p>
   return <>
-    {coordinator && data.lecturers && data.lecturers.length > 0 && <label className="mapper-scope-field">
-      Lecturer
+    {coordinatorId && <label className="mapper-scope-field">
+      Syllabus workspace
       <span className="mapper-scope-select">
-        <select value={data.lecturer?.id ?? ''} onChange={(event) => setLecturerId(event.target.value)}>
-          {data.lecturers.map(({ id, displayName }) => <option key={id} value={id}>{displayName}</option>)}
+        <select value={data.lecturer?.id ?? coordinatorId} disabled={guard.busy} onChange={(event) => {
+          if (guard.dirty) setPendingLecturerId(event.target.value)
+          else setLecturerId(event.target.value)
+        }}>
+          <option value={coordinatorId}>My syllabus</option>
+          {data.lecturers?.filter(({ id }) => id !== coordinatorId)
+            .map(({ id, displayName }) => <option key={id} value={id}>{displayName}</option>)}
         </select>
         <ChevronDown size={16} aria-hidden="true" />
       </span>
     </label>}
     <CourseMapping key={`${data.lecturer?.id ?? ''}:${data.inputVersion}:${data.revision}`} courseId={courseId}
-      initial={data} coordinator={coordinator} specializationId={specializationId} reload={retry} onGuardChange={onGuardChange} allowance={allowance} />
+      initial={data} coordinator={Boolean(coordinatorId)} readOnly={Boolean(coordinatorId && data.lecturer?.id !== coordinatorId)}
+      specializationId={specializationId} reload={retry} onGuardChange={onGuardChange} allowance={allowance} />
+    {pendingLecturerId && <ConfirmDialog action={{ title: 'Switch syllabus workspace?',
+      text: 'Your unsaved changes will be discarded.', label: 'Switch workspace' }}
+      onCancel={() => setPendingLecturerId(undefined)} onConfirm={() => {
+        setLecturerId(pendingLecturerId)
+        setPendingLecturerId(undefined)
+      }} />}
   </>
 }
 
-function CourseMapping({ courseId, specializationId, initial, coordinator, reload, onGuardChange, allowance }: {
-  courseId: string; specializationId?: string; initial: MappingState; coordinator: boolean; allowance: AllowanceActions
+function CourseMapping({ courseId, specializationId, initial, coordinator, readOnly, reload, onGuardChange, allowance }: {
+  courseId: string; specializationId?: string; initial: MappingState; coordinator: boolean; readOnly: boolean; allowance: AllowanceActions
   reload: () => void; onGuardChange: (guard: MappingGuard) => void
 }) {
   const [state, setState] = useState(initial)
@@ -257,8 +271,9 @@ function CourseMapping({ courseId, specializationId, initial, coordinator, reloa
     {action && <p className="mapper-progress" role="status">{action}</p>}
   </>
 
-  if (coordinator) return <>
+  if (readOnly) return <>
     {notices}
+    <Notice>Choose My syllabus to start mapping your own confirmed CLOs.</Notice>
     <PloCoverage plos={majorPlos} links={state.links} status={status} majorName={major.name} coordinator />
     <details className="extractor-panel mapper-pc-review">
       <summary className="mapper-toolbar">
@@ -293,15 +308,15 @@ function CourseMapping({ courseId, specializationId, initial, coordinator, reloa
             <div><h2 id="mapper-comparison">Compare outcomes</h2>
               {confirmed && <p className="mapper-muted">{confirmed.items.length} confirmed CLOs · Version {confirmed.versionNumber}</p>}</div>
           </div>
-          {ready && <div className="mapper-actions">
-            <button type="button" className="extractor-button" onClick={generate} disabled={busy || failure?.conflict || allowance.exhausted}>
-              <Sparkles size={16} aria-hidden="true" /> Suggest with Gemini
+          <div className="mapper-actions">
+            <button type="button" className="extractor-button" onClick={generate} disabled={!ready || busy || failure?.conflict || allowance.exhausted}>
+              <Sparkles size={16} aria-hidden="true" /> Start Mapping
             </button>
             {newSuggestions.length > 0 && <button type="button" className="extractor-button"
               disabled={busy || failure?.conflict} onClick={() => setLinks([...links, ...newSuggestions])}>
               Add {newSuggestions.length} suggested {newSuggestions.length === 1 ? 'link' : 'links'}
             </button>}
-          </div>}
+          </div>
         </div>
         {confirmed && ready ? <MappingComparison confirmed={confirmed} plos={majorPlos}
           links={links} suggestions={suggestions} editable busy={busy} onChange={setLinks} />
@@ -309,7 +324,7 @@ function CourseMapping({ courseId, specializationId, initial, coordinator, reloa
             <span className="extractor-empty-icon"><ClipboardList size={22} aria-hidden="true" /></span>
             <h3>{!confirmed?.items.length ? 'Confirm the course CLOs first' : 'No PLOs available'}</h3>
             <p>{!confirmed?.items.length ? 'Review and confirm the learning outcomes in Extractor to start mapping.'
-              : 'Your program coordinator can add PLOs to this catalog.'}</p>
+              : coordinator ? 'Add PLOs to the selected catalog to start mapping.' : 'Your program coordinator can add PLOs to this catalog.'}</p>
             {!confirmed?.items.length && <Link className="extractor-button" to={extractorPath(courseId)}>Open Extractor</Link>}
           </div>}
         {ready && <div className="mapper-save-bar">

@@ -155,11 +155,13 @@ The example Frontend configuration proxies `/api` to `http://127.0.0.1:5001`. If
 ## Extraction queue and daily allowance
 
 - A **busy extraction service** message means the shared queue is full. The syllabus stays available and the rejected request leaves your daily allowance intact. Wait for a job to finish, then click **Run extraction** on the saved syllabus.
-- **Daily extractions** shows the number of attempts remaining. At **0 of 3 remaining**, wait for the reset at midnight Cambodia time, then retry from the saved syllabus.
+- **Daily extractions** shows the number of attempts remaining. Program Coordinators get 5 per day and lecturers get 3 by default. When you reach zero, wait for the reset at midnight Cambodia time, then retry from the saved syllabus.
+- **Daily AI mappings** gives Program Coordinators 5 attempts and lecturers 3 by default. It resets at midnight Cambodia time. Admitted requests count even if Gemini later fails. Manual mapping remains available.
 - The Backend defaults to **3 outstanding extraction jobs** across all users, including the active job. For local testing, `EXTRACTION_MAX_OUTSTANDING_JOBS` in `Backend/.env` accepts whole numbers from 1 to 16. Restart the Backend after changing it.
 
 ## Quick checks and shutdown
 
 - If sign-in fails to reach the server, run `curl --fail http://127.0.0.1:5001/api/health` and check `API_PROXY_TARGET`.
+- If the Backend logs `document_maintenance_deferred` or `extractor_worker_cycle_failed`, check that MySQL is running and run `npx prisma migrate status --config prisma7.config.ts` from `Backend/` to check the configured connection and migration status. Check `http://127.0.0.1:5173/api/health` separately to verify the Frontend proxy.
 - If DOCX preparation is unavailable, check that the Backend started through the Word upload block in step 2 and that the terminal shows both the converter listening message and the Backend ready message. If the page offers **Retry upload**, the file still needs to be uploaded. For a saved DOCX with failed preparation, use **Retry DOCX preparation**.
 - Stop the Frontend and Backend terminals with Ctrl+C. The Word upload block stops its converter when it exits. If you used the Docker MySQL fixture, run `docker stop curriculum-mysql-dev`. The named volume keeps the fixture data for the next run.
