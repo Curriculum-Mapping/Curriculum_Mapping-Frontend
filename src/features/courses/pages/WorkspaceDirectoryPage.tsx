@@ -14,7 +14,7 @@ export default function WorkspaceDirectoryPage() {
   const [search] = useSearchParams()
   const [filters, setFilters] = useState(emptyFilters)
   const [page, setPage] = useState(1)
-  const load = useCallback((signal: AbortSignal) => api.listCourses({ ...courseQuery(filters), page, pageSize }, signal), [filters, page])
+  const load = useCallback((signal: AbortSignal) => api.listCourses({ ...courseQuery(filters), sort: 'studyYear', page, pageSize }, signal), [filters, page])
   const loadSummary = useCallback(async (signal: AbortSignal) => {
     const count = { page: 1, pageSize: 1 }
     const [all, confirmed, missing, awaiting] = await Promise.all([

@@ -85,7 +85,7 @@ export const seedCourses: Course[] = [
     period: p('ay26-y3-t2', '2026–2027', 3, 2), status: 'NO_SYLLABUS', confirmedOutcomes: [],
   },
   {
-    id: 'ay25-cs214', code: 'CS214', title: 'Web Design', credits: 3, studyHours: 60,
+    id: 'ay25-cs214', code: 'CS215', title: 'Web Design', credits: 3, studyHours: 60,
     description: 'Archived offering of the Web Design course.', period: p('ay25-y2-t2', '2025–2026', 2, 2),
     status: 'CONFIRMED', syllabus: { id: 'syl-web-old', fileName: 'CS214_2025.pdf', version: 1, uploadedBy: 'Dara Vann', uploadedAt: '2025-11-05T09:00:00+07:00', type: 'PDF' },
     confirmedOutcomes: ['Create standards-compliant web pages.', 'Apply responsive styling techniques.'], confirmedBy: 'Dara Vann', confirmedAt: '2025-11-10T15:00:00+07:00',

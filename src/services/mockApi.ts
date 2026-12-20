@@ -122,6 +122,16 @@ function record(store: Store, course: Course, type: ActivityType, action: string
   })
 }
 
+const numericCodes = new Intl.Collator('en', { numeric: true })
+
+function compareCoursePeriod(a: Course, b: Course) {
+  const aDigits = a.code.replace(/[^0-9]/g, '')
+  const bDigits = b.code.replace(/[^0-9]/g, '')
+  return a.period.studyYear - b.period.studyYear || a.period.term - b.period.term
+    || Number(Boolean(bDigits)) - Number(Boolean(aDigits))
+    || numericCodes.compare(aDigits, bDigits) || a.code.localeCompare(b.code) || a.id.localeCompare(b.id)
+}
+
 function filterCourses(store: Store, query: CourseQuery) {
   const q = query.q?.trim().toLowerCase() ?? ''
   return scopedCourses(store).filter(({ code, title, status, period }) =>
@@ -131,8 +141,8 @@ function filterCourses(store: Store, query: CourseQuery) {
     && (!query.studyYear || period.studyYear === query.studyYear)
     && (!query.term || period.term === query.term)
     && (!query.status || status === query.status),
-  ).sort((a, b) => (query.sort === 'studyYear' ? a.period.studyYear - b.period.studyYear : 0)
-    || a.title.localeCompare(b.title) || a.code.localeCompare(b.code) || a.id.localeCompare(b.id))
+  ).sort(query.sort === 'studyYear' ? compareCoursePeriod : (a, b) =>
+    a.title.localeCompare(b.title) || a.code.localeCompare(b.code) || a.id.localeCompare(b.id))
 }
 
 function pageOf<T>(items: T[], page: number, pageSize: number) {
@@ -155,9 +165,9 @@ function courseMetadata(input: CourseMetadata) {
   return { code, title, credits: input.credits, studyHours: input.studyHours, description: input.description?.trim() || null }
 }
 
-function uniqueCourse(store: Store, academicPeriodId: string, code: string, excludeId?: string) {
-  if (store.courses.some((course) => course.period.id === academicPeriodId && course.code === code && course.id !== excludeId)) {
-    throw new WorkspaceError('COURSE_EXISTS', 'A course with this code already exists in the selected period.')
+function uniqueCourse(store: Store, code: string, excludeId?: string) {
+  if (store.courses.some((course) => course.code === code && course.id !== excludeId)) {
+    throw new WorkspaceError('COURSE_EXISTS', 'A course with this code already exists. Enter a unique course code.')
   }
 }
 
@@ -224,7 +234,7 @@ export const mockApi = {
     const period = academicPeriods.find(({ id }) => id === input.academicPeriodId)
     if (!period) throw new WorkspaceError('INVALID_INPUT', 'Choose an available academic period.')
     const metadata = courseMetadata(input)
-    uniqueCourse(store, period.id, metadata.code)
+    uniqueCourse(store, metadata.code)
     const course: Course = { ...metadata, id: crypto.randomUUID(), period, status: 'NO_SYLLABUS', confirmedOutcomes: [] }
     record(store, course, 'COURSE_CREATED', 'Created course record', 'Created a course offering.')
     store.courses.push(course)
@@ -239,7 +249,7 @@ export const mockApi = {
     if (!course) throw new WorkspaceError('NOT_FOUND', 'Course not found.')
     if (!Object.keys(input).length) throw new WorkspaceError('INVALID_INPUT', 'Provide at least one course field.')
     const metadata = courseMetadata({ ...course, ...input })
-    uniqueCourse(store, course.period.id, metadata.code, id)
+    uniqueCourse(store, metadata.code, id)
     Object.assign(course, metadata)
     record(store, course, 'COURSE_UPDATED', 'Updated course details', 'Changed course metadata.')
     writeStore(store)

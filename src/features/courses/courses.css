@@ -379,6 +379,18 @@
   font-weight: 700;
 }
 
+.course-term-section {
+  display: grid;
+  gap: 8px;
+}
+
+.course-term-section > h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
 .workspace-course-card {
   --course-status-accent: #94a3b8;
   position: relative;
