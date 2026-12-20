@@ -84,9 +84,17 @@
   background: transparent;
   box-shadow: none;
 }
-.extractor-course-picker { position: relative; min-width: 0; align-self: center; }
-.extractor-field-label { margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 750; }
-.extractor .extractor-course-trigger {
+.extractor-course-picker {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  align-self: center;
+  gap: 12px;
+  min-width: 0;
+}
+.extractor-field-label { color: var(--muted); font-size: 11px; font-weight: 750; }
+.extractor-course-trigger {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -109,6 +117,7 @@
 .extractor-course-menu {
   position: absolute;
   z-index: 6;
+  grid-column: 2 / 3;
   inset: calc(100% + 8px) 0 auto;
   max-height: min(320px, 50vh);
   overflow: auto;
